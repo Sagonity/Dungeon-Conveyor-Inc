@@ -429,10 +429,11 @@ namespace Deepshaft.Tests
             var types = new System.Collections.Generic.List<string>();
             foreach (PlaytestEvent e in reloaded.Playtest.Events) types.Add(e.type);
 
-            CollectionAssert.AreEqual(new[] { "new_game", "boss_fight", "view", "level_up", "session_start" }, types);
-            StringAssert.Contains("spore_foreman", reloaded.Playtest.Events[1].detail);
-            StringAssert.Contains("rec=80", reloaded.Playtest.Events[1].detail);
-            StringAssert.Contains("CantAfford", reloaded.Playtest.Events[3].detail);
+            // missions_new: the first day's daily missions (SCRUM-16); the reload is the same day, so none again.
+            CollectionAssert.AreEqual(new[] { "new_game", "missions_new", "boss_fight", "view", "level_up", "session_start" }, types);
+            StringAssert.Contains("spore_foreman", reloaded.Playtest.Events[2].detail);
+            StringAssert.Contains("rec=80", reloaded.Playtest.Events[2].detail);
+            StringAssert.Contains("CantAfford", reloaded.Playtest.Events[4].detail);
         }
 
         [Test]
@@ -445,7 +446,7 @@ namespace Deepshaft.Tests
             string[] lines = session.Playtest.ToCsv().Split('\n');
 
             Assert.AreEqual("utc,minutes,type,detail", lines[0]);
-            StringAssert.EndsWith(",90.0,view,\"a, \"\"quoted\"\" thing\"", lines[2]);
+            StringAssert.EndsWith(",90.0,view,\"a, \"\"quoted\"\" thing\"", lines[3]); // after new_game and missions_new
         }
 
         [Test]

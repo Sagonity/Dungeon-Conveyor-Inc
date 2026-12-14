@@ -207,6 +207,7 @@ is kept in the save, so it survives app restarts. **Reset game deletes it**, so 
 | `swap_team` / `swap_miner` | `Minion_Archer:R#9 for Minion_Fighter:C#4 Ok` | Team changes in one tap |
 | `debug_skip` | `hours=8` | Same-day break (session 2) |
 | `debug_give` | `100 BasicShard` | Resources added from Settings → Debug (SCRUM-38): progress was helped |
+| `daily_gift` / `missions_new` / `mission_claim` / `mission_auto` | `day=3 600 Gold, 200 Iron` | Login calendar and daily missions (SCRUM-16) |
 
 The `minutes` column counts from the first event and includes debug skips, so a skipped break shows up as a jump.
 

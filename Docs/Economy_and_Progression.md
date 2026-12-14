@@ -168,6 +168,33 @@ Automated loot reaches the wallet when the Expedition is **stopped**.
   and Mage; Epic Tank, Mage and Fighter; Legendary Mage and Archer; Gold/Ore/Speed Miners up to Rare, an Epic Gold
   Miner and a Legendary Ore Miner.
 
+### Daily rewards (SCRUM-16, first pass)
+
+**Login calendar**, 7-day cycle counted in **days played** (a missed day costs nothing; the next gift waits),
+one claim per local day, then it starts over:
+
+| Day | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| Gift | 300 Gold + 100 Iron | 10 Basic Shards | 600 Gold + 200 Iron | 10 Basic Shards | 1,000 Gold + 300 Iron | 20 Basic Shards | 10 Advanced Shards |
+
+A full week gives 1,900 Gold, 600 Iron, 40 Basic Shards (4 summons) and 10 Advanced Shards (1 summon).
+
+**Daily missions:** 3 a day from this pool, each worth **5 Basic Shards** (15 a day, 1.5 summons). The last two are
+only offered once an Expedition has been cleared. Unfinished missions are replaced at midnight with no loss;
+finished ones that weren't claimed are given automatically.
+
+| Mission | Target |
+|---|---|
+| Collect the Mine | 3 times |
+| Buy Minion levels (Max counts every level) | 10 |
+| Buy gear levels at the Smith | 5 |
+| Fight bosses or first clears (win or lose) | 3 |
+| Stop and collect an automated Expedition | 1 |
+| Summon Minions | 2 |
+
+These numbers live on the GameDatabase (Login calendar and daily missions). They aren't in `PlaythroughTests`
+yet; SCRUM-2 should decide how much they may speed up a daily player.
+
 ---
 
 ## 8. Where the numbers are
@@ -245,3 +272,4 @@ Expedition rates, rerun `PlaythroughTests`, and repeat.
 | 2.1 | 2026-11-26 | SCRUM-36: Spore Caverns 100 → 85, starting resources 400 Gold + 150 Iron, pacing rerun, next-goal follower. |
 | 2.2 | 2026-11-26 | SCRUM-37: bosses renamed (Vein Warden, The Rooted Elder, Crystal Burrower); ids, materials and numbers unchanged. |
 | 2.3 | 2026-11-27 | SCRUM-38: Epic (×2.0) and Legendary (×2.6) rarities, 7 new Minions, new summon rates and Essence, pacing rerun. |
+| 2.4 | 2026-12-14 | SCRUM-16: login calendar and daily missions (first-pass rewards). |
