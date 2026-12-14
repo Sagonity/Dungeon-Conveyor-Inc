@@ -1,6 +1,6 @@
 # Expedition: Deepshaft — Core Loop Playtest Plan
 
-**Jira:** SCRUM-8 (Step A milestone) · **Status:** Run 2026-11-25 → 26 with **v0.0.6** (web playtest). Results in §8
+**Jira:** SCRUM-8 (Step A milestone) · **Status:** Done. Round 1 run 2026-11-25 → 26 with **v0.0.6** (web playtest), results in §8; fixes in SCRUM-36 to 39; round 2 (§9) not run
 **Build:** grey-box (IMGUI) · **Testers:** 5+ people who haven't seen the game
 **Success criteria from:** [MVP Scope](MVP_Scope_and_Core_Loop.md) §8 · **Feeds:** SCRUM-2 (economy), SCRUM-19 (balancing)
 
@@ -294,6 +294,9 @@ Expedition loot should reach the wallet without stopping.
 ---
 
 ## 9. Round 2 plan (v0.0.8, SCRUM-39)
+
+> **Not run.** The team tried v0.0.8 themselves instead and were happy with the changes, so SCRUM-8 was closed
+> without a second round. The plan stays here for the next playtest.
 
 A small follow-up round to check the SCRUM-36 / 37 / 38 changes before SCRUM-8 is closed. Same setup as round 1:
 remote testers at `/playtest` with a tester code, logs sent automatically, questions by message or video call.
