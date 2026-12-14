@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Deepshaft.Bosses;
 using Deepshaft.Combat;
+using Deepshaft.Daily;
 using Deepshaft.Economy;
 using Deepshaft.Equipment;
 using Deepshaft.Expeditions;
@@ -36,6 +37,9 @@ namespace Deepshaft.Content
 
         [Header("Summoning (SCRUM-11)")]
         [SerializeField] SummonRules summoning = SummonRules.CreateDefault();
+
+        [Header("Login calendar and daily missions (SCRUM-16)")]
+        [SerializeField] DailyRules daily = DailyRules.CreateDefault();
 
         [Header("New game (SCRUM-30, SCRUM-32)")]
         [Tooltip("Resources a new game starts with, so the first session has upgrades to buy (SCRUM-32).")]
@@ -77,6 +81,9 @@ namespace Deepshaft.Content
 
         /// <summary>Shard costs, rarity rates and Essence per duplicate (SCRUM-11). Never null.</summary>
         public SummonRules Summoning => summoning ?? (summoning = SummonRules.CreateDefault());
+
+        /// <summary>The login calendar and daily missions (SCRUM-16). Never null.</summary>
+        public DailyRules Daily => daily ?? (daily = DailyRules.CreateDefault());
 
         /// <summary>Resources a new game starts with (SCRUM-32). Never null.</summary>
         public IReadOnlyList<ResourceAmount> NewGameResources =>
@@ -180,6 +187,8 @@ namespace Deepshaft.Content
 
         /// <summary>For tests and editor tools only.</summary>
         public void EditorSetSummoning(SummonRules rules) => summoning = rules;
+
+        public void EditorSetDaily(DailyRules rules) => daily = rules;
 
         /// <summary>For tests and editor tools only.</summary>
         public void EditorSetEquipment(EquipmentRules rules) => equipment = rules;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Deepshaft.Bosses;
+using Deepshaft.Daily;
 using Deepshaft.Economy;
 using Deepshaft.Expeditions;
 using Deepshaft.Minions;
@@ -65,6 +66,9 @@ namespace Deepshaft.State
 
         /// <summary>Local playtest event log (SCRUM-8). Written through <see cref="PlaytestLog"/>.</summary>
         public PlaytestLogData playtest = new PlaytestLogData();
+
+        /// <summary>Login calendar and daily missions (SCRUM-16). Changed through <see cref="DailyService"/>.</summary>
+        public DailyData daily = new DailyData();
 
         public static GameState CreateNew(IClock clock)
         {

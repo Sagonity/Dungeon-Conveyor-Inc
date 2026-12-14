@@ -510,6 +510,25 @@ placement: the player only picks Minions for slots.
 - **Essence text:** the duplicate message and the summon card say Essence is saved for Ascension, in a later version.
 - Round 2 plan: [Playtest Plan](Playtest_Plan_SCRUM-8.md) §9.
 
+### SCRUM-16: welcome back, login calendar, daily missions
+
+- **`Core/Daily`:** `DailyRules` (on the GameDatabase: the 7 calendar gifts, `missionsPerDay`, the mission pool),
+  `DailyData` (in `GameState.daily`: gifts claimed, the last claim's local date, today's missions and progress) and
+  `DailyService`. A "day" is the player's **local** date (`yyyy-MM-dd` from `IClock` and the device's time zone;
+  `GameSession` takes an optional `toLocalTime` for tests). A date earlier than the saved one counts as the same day,
+  so setting the clock back gives nothing. The server clock (SCRUM-17) should replace the device date later.
+- **Calendar:** one claim per local day, counted in days played; after day 7 it starts over.
+- **Missions:** 3 a day, picked from the pool with a seed from the date (the same set after a reload), only ones the
+  player can do (`afterFirstClear`). `GameSession` counts actions with `Track` (Mine collects, levels incl. Max,
+  gear levels, fights, Expedition collects, summons). On a new day `RefreshDaily` gives finished-but-unclaimed
+  missions, then picks new ones; it runs at session start (`StartRefresh`) and every frame in the screen.
+- **Log lines:** `missions_new`, `mission_claim`, `mission_auto`, `daily_gift`.
+- **Grey-box screen:** a **Welcome back** card after a break of 5 minutes or more (time away, what the Mine dug,
+  Collect, the daily gift, missions given automatically), replacing the one-line message; a **Daily** card at the
+  top of HQ (the 7-day calendar with Claim, today's missions with progress and Claim); a red dot on HQ when
+  something can be claimed.
+- Tests: `DailyTests`.
+
 ## 12. Team decisions (2026-11-17)
 
 1. **Branch naming:** `SCRUM-<n>-<topic>`, as in §10.

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Deepshaft.Bosses;
 using Deepshaft.Content;
+using Deepshaft.Daily;
 using Deepshaft.Economy;
 using Deepshaft.Equipment;
 using Deepshaft.Expeditions;
@@ -58,7 +59,8 @@ namespace Deepshaft.Session
         readonly System.Random rng;
 
         /// <param name="seed">Fixed seed for repeatable fights (tests). Null: a random seed.</param>
-        public GameSession(GameDatabase database, ISaveStorage storage, IClock clock, int? seed = null)
+        /// <param name="toLocalTime">UTC → the player's local time, for when a new day starts (tests). Null: the device's time zone.</param>
+        public GameSession(GameDatabase database, ISaveStorage storage, IClock clock, int? seed = null, Func<DateTime, DateTime> toLocalTime = null)
         {
             Database = database ?? throw new ArgumentNullException(nameof(database));
             this.storage = storage ?? throw new ArgumentNullException(nameof(storage));
@@ -83,6 +85,7 @@ namespace Deepshaft.Session
             Summoning = new SummonService(State, database, Roster);
 
             Playtest = new PlaytestLog(State.playtest, clock);
+            Daily = new DailyService(State, database, clock, toLocalTime);
             if (State.minions.Count == 0) GrantStarterMinions();
 
             bool fromSave = LoadStatus == LoadStatus.Loaded || LoadStatus == LoadStatus.LoadedFromBackup;
@@ -93,6 +96,7 @@ namespace Deepshaft.Session
             Playtest.Add(fromSave ? "session_start" : "new_game",
                 "hours_away=" + hoursAway.ToString("0.0", CultureInfo.InvariantCulture) + " tier=" + Tiers.HighestUnlockedTier +
                 " waiting_mine=" + Describe(Offline.Mine) + " waiting_expedition=" + Describe(Offline.Expedition));
+            StartRefresh = RefreshDailyQuietly();
 
             Save();
         }
@@ -112,6 +116,12 @@ namespace Deepshaft.Session
         public MinionProgressionService Minions { get; }
         public SmithService Smith { get; }
         public SummonService Summoning { get; }
+
+        /// <summary>Login calendar and daily missions (SCRUM-16).</summary>
+        public DailyService Daily { get; }
+
+        /// <summary>What the mission refresh did when this session started (missions from an earlier day given automatically).</summary>
+        public DailyRefresh StartRefresh { get; }
 
         /// <summary>Local playtest event log (SCRUM-8). Settings → Debug copies it.</summary>
         public PlaytestLog Playtest { get; }
@@ -160,7 +170,55 @@ namespace Deepshaft.Session
         {
             List<ResourceAmount> collected = Mining.Collect(Wallet);
             Playtest.Add("collect_mine", Describe(collected));
+            if (collected.Count > 0) Track(MissionKind.CollectMine, 1);
             return Done(collected);
+        }
+
+        // ---------- Daily (SCRUM-16) ----------
+
+        /// <summary>
+        /// On a new local day: gives finished-but-unclaimed missions from before and sets up today's. The screen
+        /// calls it every frame; it does nothing until the day changes. Saves when it did something.
+        /// </summary>
+        public DailyRefresh RefreshDaily()
+        {
+            DailyRefresh refresh = RefreshDailyQuietly();
+            if (refresh.Refreshed) Done(true);
+            return refresh;
+        }
+
+        DailyRefresh RefreshDailyQuietly()
+        {
+            if (!Daily.NeedsRefresh) return DailyRefresh.None;
+            DailyRefresh refresh = Daily.Refresh(Wallet);
+            if (refresh.AutoClaimed.Count > 0) Playtest.Add("mission_auto", string.Join(",", refresh.AutoClaimed) + " " + Describe(refresh.AutoReward));
+            Playtest.Add("missions_new", Daily.Today + " " + string.Join(",", refresh.NewMissions));
+            return refresh;
+        }
+
+        /// <summary>Claims today's login-calendar gift. Returns what was given (empty if already claimed today).</summary>
+        public List<ResourceAmount> ClaimDailyGift()
+        {
+            int day = Daily.NextCalendarDay;
+            List<ResourceAmount> given = Daily.ClaimCalendar(Wallet);
+            Playtest.Add("daily_gift", (given.Count > 0 ? "day=" + day + " " + Describe(given) : "already_claimed"));
+            return Done(given);
+        }
+
+        /// <summary>Claims a finished daily mission's reward. Returns it (empty if not finished or already claimed).</summary>
+        public List<ResourceAmount> ClaimMission(string missionId)
+        {
+            RefreshDailyQuietly();
+            List<ResourceAmount> given = Daily.ClaimMission(missionId, Wallet);
+            Playtest.Add("mission_claim", missionId + " " + (given.Count > 0 ? Describe(given) : "not_ready"));
+            return Done(given);
+        }
+
+        void Track(MissionKind kind, int amount)
+        {
+            if (amount <= 0) return;
+            RefreshDailyQuietly();
+            Daily.Record(kind, amount);
         }
 
         public AssignResult AssignMiner(int instanceId) => Done(LogAssign("assign_miner", instanceId, Roster.AssignMiner(instanceId)));
@@ -183,7 +241,11 @@ namespace Deepshaft.Session
             float recommended = Database.FindBoss(bossId)?.recommendedPower ?? 0f;
             Playtest.Add("boss_fight", bossId + " " + (result.Check != BossCheck.Ok ? result.Check.ToString() : result.Won ? "won" : "lost") +
                                        " power=" + Num(power) + " rec=" + Num(recommended) + (result.FirstWin ? " first_win" : ""));
-            if (result.Check == BossCheck.Ok) RememberFight(bossId, result.Won, power);
+            if (result.Check == BossCheck.Ok)
+            {
+                RememberFight(bossId, result.Won, power);
+                Track(MissionKind.Fights, 1);
+            }
             return Done(result);
         }
 
@@ -194,7 +256,11 @@ namespace Deepshaft.Session
             float recommended = Database.FindExpedition(expeditionId)?.recommendedPower ?? 0f;
             Playtest.Add("first_clear", expeditionId + " " + (result.Check != ExpeditionCheck.Ok ? result.Check.ToString() : result.Won ? "won" : "lost") +
                                         " power=" + Num(power) + " rec=" + Num(recommended));
-            if (result.Check == ExpeditionCheck.Ok) RememberFight(expeditionId, result.Won, power);
+            if (result.Check == ExpeditionCheck.Ok)
+            {
+                RememberFight(expeditionId, result.Won, power);
+                Track(MissionKind.Fights, 1);
+            }
             return Done(result);
         }
 
@@ -210,6 +276,7 @@ namespace Deepshaft.Session
             ExpeditionCollectResult result = Expeditions.StopAndCollect(Wallet);
             Playtest.Add("expedition_stop", result.ExpeditionId + " hours=" + result.HoursRun.ToString("0.0", CultureInfo.InvariantCulture) +
                                             " " + Describe(result.Collected));
+            if (result.Collected != null && result.Collected.Count > 0) Track(MissionKind.CollectExpedition, 1);
             return Done(result);
         }
 
@@ -226,6 +293,7 @@ namespace Deepshaft.Session
         {
             MinionUpgradeCheck result = Minions.TryLevelUp(instanceId, Wallet);
             Playtest.Add("level_up", MinionName(instanceId) + " " + result.Status + " level=" + result.Level);
+            if (result.CanDo) Track(MissionKind.LevelUps, 1);
             return Done(result);
         }
 
@@ -237,6 +305,7 @@ namespace Deepshaft.Session
         {
             BulkPurchase bought = Minions.TryLevelUpMax(instanceId, Wallet);
             Playtest.Add("level_up_max", MinionName(instanceId) + " levels=" + bought.Levels + " level=" + bought.ToLevel);
+            Track(MissionKind.LevelUps, bought.Levels);
             return Done(bought);
         }
 
@@ -253,6 +322,7 @@ namespace Deepshaft.Session
         {
             SmithCheck result = Smith.TryUpgrade(instanceId, slot, Wallet);
             Playtest.Add("gear_upgrade", MinionName(instanceId) + " " + slot + " " + result.Status + " level=" + result.Level);
+            if (result.CanDo) Track(MissionKind.GearUpgrades, 1);
             return Done(result);
         }
 
@@ -261,6 +331,7 @@ namespace Deepshaft.Session
         {
             BulkPurchase bought = Smith.TryUpgradeMax(instanceId, slot, Wallet);
             Playtest.Add("gear_upgrade_max", MinionName(instanceId) + " " + slot + " levels=" + bought.Levels + " level=" + bought.ToLevel);
+            Track(MissionKind.GearUpgrades, bought.Levels);
             return Done(bought);
         }
 
@@ -279,6 +350,7 @@ namespace Deepshaft.Session
             Playtest.Add("summon", pool + " " + shard + " " + (!result.Ok ? result.Status.ToString()
                 : (result.IsDuplicate ? "duplicate " : "new ") + result.Definition.Id + " " + result.Definition.Rarity +
                   (result.IsDuplicate ? " essence=" + result.Essence : "")));
+            if (result.Ok) Track(MissionKind.Summons, 1);
             return Done(result);
         }
 

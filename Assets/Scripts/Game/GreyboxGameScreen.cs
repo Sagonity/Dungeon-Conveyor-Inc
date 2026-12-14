@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Deepshaft.Bosses;
 using Deepshaft.Content;
+using Deepshaft.Daily;
 using Deepshaft.Economy;
 using Deepshaft.Equipment;
 using Deepshaft.Expeditions;
@@ -86,6 +87,9 @@ public class GreyboxGameScreen : MonoBehaviour
     int swapPromptId;
     Vector2 settingsScroll;
 
+    // SCRUM-16: the "Welcome back" card shown after a break (instead of a one-line message).
+    bool welcomeOpen;
+
     // SCRUM-37: art from Resources, the background's darkening, and the boss frame's hit / win / loss effect.
     [SerializeField, Range(0f, 1f), Tooltip("How much the background picture is darkened behind the UI.")]
     float backgroundDarkening = 0.55f;
@@ -118,7 +122,9 @@ public class GreyboxGameScreen : MonoBehaviour
 
     void OnSessionStarted(GameSession session)
     {
-        Say(DescribeWelcome(session), Mood.Good);
+        // After a break of 5 minutes or more: the Welcome back card (SCRUM-16; a tester missed the one-line message).
+        welcomeOpen = session.LoadStatus != LoadStatus.NewGame && session.Offline != null && session.Offline.HoursAway >= 5.0 / 60.0;
+        Say(welcomeOpen ? "" : DescribeWelcome(session), Mood.Good);
         tab = Tab.HQ;
         loggedTab = null;
         playtestNote = "";
@@ -145,6 +151,13 @@ public class GreyboxGameScreen : MonoBehaviour
             loggedTab = tab;
         }
         if (s == null) s = new Styles();
+        if (Event.current.type == EventType.Layout)
+        {
+            // A new local day while playing: new missions, and finished ones from yesterday are given (SCRUM-16).
+            DailyRefresh refresh = game.RefreshDaily();
+            if (refresh.AutoClaimed.Count > 0) Say("A new day! Missions you finished yesterday were added: +" + Describe(refresh.AutoReward) + ".", Mood.Good);
+            else if (refresh.Refreshed) Say("A new day: new daily missions and a daily gift on HQ.", Mood.Good);
+        }
         goal = NextGoal.For(game);
 
         float scale = Mathf.Min(Screen.width, Screen.height) / ReferenceSize;
@@ -180,6 +193,7 @@ public class GreyboxGameScreen : MonoBehaviour
         GUILayout.BeginArea(content);
         scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUIStyle.none);
         DrawMessage();
+        DrawWelcomeCard(game);
         DrawGoalCard(game);
         switch (tab)
         {
@@ -289,6 +303,8 @@ public class GreyboxGameScreen : MonoBehaviour
     {
         switch (t)
         {
+            case Tab.HQ:
+                return game.Daily.AnythingToClaim; // daily gift or a finished mission (SCRUM-16)
             case Tab.Mine:
                 foreach (MinedAmount a in game.Mining.GetPending()) if (a.amount >= 1.0) return true;
                 return false;
@@ -322,6 +338,7 @@ public class GreyboxGameScreen : MonoBehaviour
 
     void DrawHQ(GameSession game)
     {
+        DrawDailyCard(game);
         DrawLossHint(game);
         DrawAutomatePrompt(game);
         DrawProductionCard(game);
@@ -958,6 +975,148 @@ public class GreyboxGameScreen : MonoBehaviour
     // ================================================================ Smith
 
     // ================================================================ Playtest fixes (SCRUM-32)
+
+    // ================================================================ Daily and welcome back (SCRUM-16)
+
+    /// <summary>
+    /// After a break: how long the player was away and what the Mine dug meanwhile, with Collect, the daily gift
+    /// and the missions finished before (given automatically). Shown at the top of every tab until closed.
+    /// </summary>
+    void DrawWelcomeCard(GameSession game)
+    {
+        if (!welcomeOpen) return;
+        OfflineReport offline = game.Offline;
+        BeginCard();
+        CardHeader("WELCOME BACK", "Away " + Hours(offline.HoursAway), s.pillGold);
+
+        var dug = new List<KeyValuePair<ResourceId, double>>();
+        foreach (MinedAmount a in offline.Mine) if (a.amount >= 1.0) dug.Add(Pair(a.id, a.amount));
+        if (dug.Count > 0)
+        {
+            GUILayout.Label("Your Miners kept digging. Waiting in the Mine:", s.body);
+            ResourceLine(dug, "+");
+        }
+        else GUILayout.Label("Nothing new in the Mine yet.", s.body);
+
+        // The Expedition's rare materials aren't counted up here (team decision 2026-11-24).
+        ExpeditionDefinition running = game.Expeditions.Active;
+        if (running != null)
+        {
+            GUILayout.Label("<b>" + running.displayName + "</b> kept farming the whole time. Stop it on the Expeditions tab to collect.", s.small);
+        }
+        DailyRefresh start = game.StartRefresh;
+        if (start != null && start.AutoClaimed.Count > 0)
+        {
+            GUILayout.Label("<color=#5FD88C>Missions you finished last time were added: +" + Describe(start.AutoReward) + ".</color>", s.small);
+        }
+        if (game.Daily.CanClaimCalendar)
+        {
+            GUILayout.Label("Today's gift is ready (day " + game.Daily.NextCalendarDay + "): " +
+                            Describe(game.Daily.CalendarReward(game.Daily.NextCalendarDay)) + ".", s.small);
+        }
+
+        GUILayout.BeginHorizontal();
+        bool minePending = false;
+        foreach (MinedAmount a in game.Mining.GetPending()) if (a.amount >= 1.0) minePending = true;
+        if (minePending && GoldButton("Collect", 280f))
+        {
+            List<ResourceAmount> collected = game.CollectMine();
+            Say("Collected " + Describe(collected) + ".", Mood.Good);
+            if (!game.Daily.CanClaimCalendar) welcomeOpen = false;
+            Exit();
+        }
+        if (game.Daily.CanClaimCalendar && GoldButton("Claim gift", 320f))
+        {
+            List<ResourceAmount> gift = game.ClaimDailyGift();
+            Say("Daily gift: +" + Describe(gift) + ".", Mood.Good);
+            Exit();
+        }
+        GUILayout.FlexibleSpace();
+        if (DarkButton("Close")) { welcomeOpen = false; Exit(); }
+        GUILayout.EndHorizontal();
+        EndCard();
+    }
+
+    /// <summary>
+    /// HQ: the 7-day login calendar (days played, not in a row) and today's missions, each with a Claim button.
+    /// </summary>
+    void DrawDailyCard(GameSession game)
+    {
+        DailyService daily = game.Daily;
+        bool canClaim = daily.CanClaimCalendar;
+        BeginCard();
+        CardHeader("DAILY", canClaim ? "Gift ready" : "New day in " + Hours(daily.UntilTomorrow.TotalHours),
+            canClaim ? s.pillGreen : s.pill);
+
+        // The calendar: 7 boxes. Done days are dim gold, today's gift is bright gold.
+        int length = daily.CalendarLength;
+        if (length > 0)
+        {
+            int done = daily.ClaimedInCycle;
+            if (!canClaim && done == 0 && game.State.daily.calendarDaysClaimed > 0) done = length; // day 7 claimed today
+            Rect row = GUILayoutUtility.GetRect(100f, 120f, GUILayout.ExpandWidth(true), GUILayout.Height(120f));
+            float w = row.width / length;
+            for (int d = 1; d <= length; d++)
+            {
+                var cell = new Rect(row.x + (d - 1) * w + 4f, row.y + 4f, w - 8f, row.height - 8f);
+                bool claimed = d <= done;
+                bool today = canClaim && d == daily.NextCalendarDay;
+                Color fill = today ? Gold : claimed ? Color.Lerp(Hex("2A2430"), Gold, 0.35f) : Hex("2A2430");
+                DrawStyleTinted(cell, s.portraitFill, fill);
+                GUI.Label(new Rect(cell.x, cell.y + 4f, cell.width, 36f), (claimed ? "✓ " : "") + "Day " + d, today ? s.dayLabelDark : s.dayLabel);
+                IReadOnlyList<ResourceAmount> reward = daily.CalendarReward(d);
+                if (reward.Count > 0)
+                {
+                    DrawIcon(new Rect(cell.center.x - 46f, cell.y + 52f, 40f, 40f), reward[0].id);
+                    GUI.Label(new Rect(cell.center.x - 2f, cell.y + 48f, cell.width / 2f + 4f, 48f), Short(reward[0].amount), today ? s.dayLabelDark : s.dayLabel);
+                }
+            }
+
+            GUILayout.BeginHorizontal();
+            GUILayout.BeginVertical();
+            GUILayout.Label(canClaim ? "<b>Day " + daily.NextCalendarDay + ":</b> " + Describe(daily.CalendarReward(daily.NextCalendarDay))
+                                     : "Next gift (day " + daily.NextCalendarDay + ") tomorrow: " + Describe(daily.CalendarReward(daily.NextCalendarDay)), s.body);
+            GUILayout.Label("Counts the days you play. Miss a day and the next gift just waits.", s.small);
+            GUILayout.EndVertical();
+            GUILayout.FlexibleSpace();
+            if (canClaim && GoldButton("Claim", 240f))
+            {
+                List<ResourceAmount> gift = game.ClaimDailyGift();
+                Say("Daily gift: +" + Describe(gift) + ".", Mood.Good);
+                Exit();
+            }
+            GUILayout.EndHorizontal();
+        }
+
+        // Today's missions.
+        if (daily.Missions.Count > 0)
+        {
+            GUILayout.Space(10f);
+            GUILayout.Label("TODAY'S MISSIONS", s.panelHeading);
+            foreach (MissionProgress m in daily.Missions)
+            {
+                MissionDefinition d = daily.Definition(m);
+                if (d == null) continue;
+                bool complete = daily.IsComplete(m);
+                GUILayout.BeginHorizontal(s.row);
+                GUILayout.BeginVertical();
+                GUILayout.Label((m.claimed ? "<color=#5FD88C>✓</color> " : "") + d.text, s.body);
+                GUILayout.Label((complete ? "<color=#5FD88C>" + m.progress + " / " + d.target + "</color>" : m.progress + " / " + d.target) +
+                                " <color=#A59C8C>· +" + Describe(d.reward) + "</color>", s.small);
+                GUILayout.EndVertical();
+                GUILayout.FlexibleSpace();
+                if (!m.claimed && SmallGoldButton("Claim", complete))
+                {
+                    List<ResourceAmount> reward = game.ClaimMission(m.id);
+                    Say("Mission done: +" + Describe(reward) + ".", Mood.Good);
+                    Exit();
+                }
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.Label("New missions at midnight. Unfinished ones are just replaced; finished ones you didn't claim are added for you.", s.small);
+        }
+        EndCard();
+    }
 
     // ================================================================ Art (SCRUM-37)
 
@@ -2458,7 +2617,7 @@ public class GreyboxGameScreen : MonoBehaviour
         public readonly GUIStyle goldButton, darkButton, iconButton, segment, segmentOn;
         public readonly GUIStyle chip, chipInline, iconLetter, nav, navSelected;
         public readonly GUIStyle minionCard, minionCardOn, minionName, minionSub, portraitLetter, rarityLabel, bossLetter;
-        public readonly GUIStyle portraitFill, portraitFrame;
+        public readonly GUIStyle portraitFill, portraitFrame, dayLabel, dayLabelDark;
         public readonly GUIStyle tagGreen, tagPurple, tagMuted, slot, slotOn, slotLetter, slotBusy;
         public readonly GUIStyle toast, toastGood, toastBad, panelHeading, panelText, artLabel;
 
@@ -2526,6 +2685,10 @@ public class GreyboxGameScreen : MonoBehaviour
             // White, tinted when drawn (DrawStyleTinted). 9-sliced, so the corners stay round at any size.
             portraitFill = Box(Color.white, Color.white, 12, 0, 0);
             portraitFrame = Box(new Color(1f, 1f, 1f, 0f), Color.white, 12, 6, 0);
+            dayLabel = Font(22, Text, FontStyle.Bold);
+            dayLabel.alignment = TextAnchor.MiddleCenter;
+            dayLabelDark = Font(22, Hex("15121A"), FontStyle.Bold);
+            dayLabelDark.alignment = TextAnchor.MiddleCenter;
             rarityLabel = Font(20, Hex("15121A"), FontStyle.Bold);
             rarityLabel.alignment = TextAnchor.MiddleCenter;
             bossLetter = Font(200, new Color(1f, 1f, 1f, 0.8f), FontStyle.Bold);
