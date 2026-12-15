@@ -548,7 +548,8 @@ placement: the player only picks Minions for slots.
   as once after 3 hours).
 - **HUD and design system** (same day): the resource bar shows only what the player can have (Silver from Tier 3,
   Mithril only if owned); a production line under the header (Mine per hour, which Expedition is farming and for
-  how long); `GreyboxIcons` draws class, Miner-trait and gear-slot icons in code (4×4 supersampled shapes), used on
+  how long); `GreyboxIcons` shows class, Miner-trait and gear-slot icons (the team's art in `Resources/Art/Icons`, or a 4×4
+  supersampled shape drawn in code if one is missing), used on
   Minion cards, team slots, the level-up rows and the Smith; the Smith shows names in rarity colours and a level
   bar per gear item.
 
