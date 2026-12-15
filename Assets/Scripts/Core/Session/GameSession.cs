@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Deepshaft.Achievements;
 using Deepshaft.Bosses;
 using Deepshaft.Content;
 using Deepshaft.Daily;
@@ -86,6 +87,7 @@ namespace Deepshaft.Session
 
             Playtest = new PlaytestLog(State.playtest, clock);
             Daily = new DailyService(State, database, clock, toLocalTime);
+            Achievements = new AchievementService(State, database);
             if (State.minions.Count == 0) GrantStarterMinions();
 
             bool fromSave = LoadStatus == LoadStatus.Loaded || LoadStatus == LoadStatus.LoadedFromBackup;
@@ -119,6 +121,9 @@ namespace Deepshaft.Session
 
         /// <summary>Login calendar and daily missions (SCRUM-16).</summary>
         public DailyService Daily { get; }
+
+        /// <summary>One-time milestones (SCRUM-16).</summary>
+        public AchievementService Achievements { get; }
 
         /// <summary>What the mission refresh did when this session started (missions from an earlier day given automatically).</summary>
         public DailyRefresh StartRefresh { get; }
@@ -211,6 +216,14 @@ namespace Deepshaft.Session
             RefreshDailyQuietly();
             List<ResourceAmount> given = Daily.ClaimMission(missionId, Wallet);
             Playtest.Add("mission_claim", missionId + " " + (given.Count > 0 ? Describe(given) : "not_ready"));
+            return Done(given);
+        }
+
+        /// <summary>Claims a complete achievement's reward. Returns it (empty if not complete or already claimed).</summary>
+        public List<ResourceAmount> ClaimAchievement(string achievementId)
+        {
+            List<ResourceAmount> given = Achievements.Claim(achievementId, Wallet);
+            Playtest.Add("achievement_claim", achievementId + " " + (given.Count > 0 ? Describe(given) : "not_ready"));
             return Done(given);
         }
 

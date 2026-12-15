@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Deepshaft.Achievements;
 using Deepshaft.Bosses;
 using Deepshaft.Daily;
 using Deepshaft.Economy;
@@ -69,6 +70,9 @@ namespace Deepshaft.State
 
         /// <summary>Login calendar and daily missions (SCRUM-16). Changed through <see cref="DailyService"/>.</summary>
         public DailyData daily = new DailyData();
+
+        /// <summary>Achievements claimed (SCRUM-16). Changed through <see cref="AchievementService"/>.</summary>
+        public AchievementData achievements = new AchievementData();
 
         public static GameState CreateNew(IClock clock)
         {
