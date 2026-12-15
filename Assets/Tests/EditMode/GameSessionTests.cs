@@ -241,6 +241,45 @@ namespace Deepshaft.Tests
             Assert.AreEqual(1, session.State.FindMinion(minerId).level);
         }
 
+        // ---------- Collect all (SCRUM-12) ----------
+
+        [Test]
+        public void CollectAll_TakesTheMineAndTheExpeditionLoot_AndTheExpeditionKeepsRunning()
+        {
+            GameSession session = NewSession();
+            foreach (OwnedMinion m in session.Roster.GetTeam()) LevelTo(session, m.instanceId, 16);
+            Assert.IsTrue(session.FightBoss(DefaultAdventureContent.Tier1Boss).Won);
+            Assert.IsTrue(session.FirstClearExpedition(DefaultAdventureContent.Tier1Expedition).Won);
+            session.StartExpedition(DefaultAdventureContent.Tier1Expedition);
+            long silk = session.Wallet.Get(ResourceId.SporeSilk);
+            clock.Advance(TimeSpan.FromHours(3));
+
+            CollectAllResult result = session.CollectAll();
+
+            Assert.IsTrue(result.Mine.Count > 0, "The Mine was collected.");
+            Assert.IsTrue(session.Wallet.Get(ResourceId.SporeSilk) > silk, "The Expedition's loot was collected.");
+            Assert.IsTrue(session.Expeditions.IsRunning, "It keeps farming.");
+            Assert.AreEqual(3.0, session.Expeditions.HoursRunning, 0.01, "Its running time isn't reset.");
+            Assert.IsFalse(session.CollectAll().Any, "Nothing more right away.");
+        }
+
+        [Test]
+        public void CollectAll_KeepsFractionsForLater()
+        {
+            GameSession session = NewSession();
+            foreach (OwnedMinion m in session.Roster.GetTeam()) LevelTo(session, m.instanceId, 16);
+            session.FightBoss(DefaultAdventureContent.Tier1Boss);
+            session.FirstClearExpedition(DefaultAdventureContent.Tier1Expedition);
+            session.StartExpedition(DefaultAdventureContent.Tier1Expedition);
+            long start = session.Wallet.Get(ResourceId.SporeSilk);
+
+            for (int i = 0; i < 12; i++) { clock.Advance(TimeSpan.FromMinutes(15)); session.CollectAll(); }
+            long often = session.Wallet.Get(ResourceId.SporeSilk) - start;
+            double rate = session.Expeditions.GetHourlyRates().Find(r => r.id == ResourceId.SporeSilk).amount;
+
+            Assert.AreEqual(Math.Floor(rate * 3.0), often, 1.0, "Collecting every 15 minutes gives the same as once after 3 hours.");
+        }
+
         // ---------- Debug give (SCRUM-38) ----------
 
         [Test]

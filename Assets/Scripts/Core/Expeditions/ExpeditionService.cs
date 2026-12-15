@@ -211,6 +211,21 @@ namespace Deepshaft.Expeditions
         }
 
         /// <summary>
+        /// Moves every whole unit the running Expedition has earned into <paramref name="wallet"/> and keeps it
+        /// running (SCRUM-12 "Collect all"). Fractions stay for later, so collecting often loses nothing.
+        /// Empty if no Expedition runs.
+        /// </summary>
+        public List<ResourceAmount> CollectWhileRunning(Wallet wallet)
+        {
+            if (wallet == null) throw new ArgumentNullException(nameof(wallet));
+            if (!IsRunning) return new List<ResourceAmount>();
+            Bank();
+            List<ResourceAmount> collected = MiningMath.CollectWholeUnits(Data.pending, wallet);
+            if (collected.Count > 0) Changed?.Invoke();
+            return collected;
+        }
+
+        /// <summary>
         /// Stops the running Expedition and moves every whole unit it earned into <paramref name="wallet"/>.
         /// The Adventure team is free again.
         /// </summary>

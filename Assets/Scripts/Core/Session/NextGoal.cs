@@ -23,7 +23,7 @@ namespace Deepshaft.Session
         Summon,
         /// <summary>The next fight is too hard and nothing is affordable: collect the Mine.</summary>
         CollectMine,
-        /// <summary>The next fight is too hard and only the running Expedition has something waiting: stop it to collect.</summary>
+        /// <summary>The next fight is too hard and only the running Expedition has something waiting: Collect all.</summary>
         CollectExpedition,
         /// <summary>The next fight is too hard and nothing is affordable or waiting: let the Mine and Expedition work.</summary>
         Wait,
@@ -132,9 +132,9 @@ namespace Deepshaft.Session
                         id, power, recommended);
                 }
                 return boss != null
-                    ? new NextGoal(GoalKind.BeatBoss, GoalPlace.Boss, fight, versus + " Your team is ready: fight " + name + " on the Boss tab.", id, power, recommended)
+                    ? new NextGoal(GoalKind.BeatBoss, GoalPlace.Boss, fight, versus + " Your team is ready: fight " + name + " on the Fight tab.", id, power, recommended)
                     : new NextGoal(GoalKind.ClearExpedition, GoalPlace.Expeditions, fight,
-                        versus + " Your team is ready: first-clear it on the Expeditions tab. After that you can automate it.", id, power, recommended);
+                        versus + " Your team is ready: first-clear it on the Fight tab. After that you can automate it.", id, power, recommended);
             }
 
             // Too hard for now. Farming a cleared Expedition is always worth it while getting stronger…
@@ -150,7 +150,7 @@ namespace Deepshaft.Session
             if (CanSummon(game))
             {
                 return new NextGoal(GoalKind.Summon, GoalPlace.Minions, fight + ": summon Minions",
-                    versus + " You have shards: summon on the Minions tab. A new Minion only helps once it's in the team.",
+                    versus + " You have shards: summon on the Team tab. A new Minion only helps once it's in the team.",
                     id, power, recommended, shortTitle: fight);
             }
             if (CanAffordTeamUpgrade(game))
@@ -162,7 +162,7 @@ namespace Deepshaft.Session
             if (CanBreakThroughTeam(game))
             {
                 return new NextGoal(GoalKind.GetStronger, GoalPlace.Minions, fight + ": break through",
-                    versus + " A team Minion is at its level cap: tap it on the Minions tab and break through to level it further.",
+                    versus + " A team Minion is at its level cap: tap it on the Team tab and break through to level it further.",
                     id, power, recommended, shortTitle: fight);
             }
             if (CanImproveAtSmith(game))
@@ -177,8 +177,8 @@ namespace Deepshaft.Session
             }
             if (running != null && HasExpeditionWaiting(game))
             {
-                return new NextGoal(GoalKind.CollectExpedition, GoalPlace.Expeditions, "Collect " + running.displayName,
-                    versus + " Its materials only reach you when you stop it. Stop & collect, then start it again.",
+                return new NextGoal(GoalKind.CollectExpedition, GoalPlace.Mine, "Collect " + running.displayName,
+                    versus + " Its materials are waiting: Collect all on Home takes them and it keeps running.",
                     running.id, power, recommended, shortTitle: fight);
             }
             return new NextGoal(GoalKind.Wait, GoalPlace.Mine, fight + ": come back later",

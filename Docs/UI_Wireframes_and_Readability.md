@@ -65,13 +65,25 @@ wide, inside the device safe area.
                      │                                              │
                      │            content of the tab                │  scrolls
                      │                                              │
-                     │  HQ   Mine   Exped.  Minions  Smith   Boss   │  tab bar (red dot = something to do)
+                     │     Home       Fight       Team      Smith    │  tab bar (red dot = something to do)
                      └──────────────────────────────────────────────┘
 ```
 
-- **Six tabs**, always one tap away: HQ, Mine, Exped., Minions, Smith, Boss.
-- **Red dots** on tabs: Mine has something to collect · an Expedition can be first-cleared or automated ·
-  the current tier's boss isn't beaten · there's a free team slot and a benched Adventurer.
+- **Four tabs** since SCRUM-12 (2026-12-15; was six: HQ, Mine, Exped., Minions, Smith, Boss). A playtester said
+  "I needed to navigate all over the place to improve my miners and collect rewards". The team picked option B
+  of four ([mock-ups](images/navigation_options_SCRUM-12.png)):
+
+  | Tab | Holds | Was |
+  |---|---|---|
+  | **Home** | Collect all, Daily, a lost-fight hint, "automate it" prompt, Production (→ Miners), Next tier, Achievements | HQ + Mine |
+  | **Fight** | The current boss (art, Fight), the running Expedition, the Expedition list, the team, other bosses | Boss + Exped. |
+  | **Team** | Adventure team and Miners (toggle), Level up your team, the grid, Minion detail, Summon | Minions |
+  | **Smith** | Smith rank, gear for every Minion | Smith |
+
+- **Collect all** (Home) takes the Mine and the automated Expedition's loot in one tap; the Expedition keeps
+  running and its materials aren't counted up on screen (team decision 2026-11-24).
+- **Red dots** on tabs: Home has something to collect or claim · Fight has an Expedition to first-clear or
+  automate, or the current tier's boss isn't beaten · Team has a free team slot and a benched Adventurer.
 - **Header:** the current mine tier and a pill with the next goal ("Next: beat The Rooted Elder").
 - **Messages** (results, errors) appear as a toast at the top of the content; tap to close.
 - **Overlays:** the resource bar opens the Resources panel; the ≡ button opens Settings. Tapping outside closes them.
@@ -84,10 +96,18 @@ wide, inside the device safe area.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ ● 12.4K  ● 5.3K  ● 2.9K  ● 0  ◆ 30  ◆ 10                 [≡] │
-│  Gold     Iron    Silver  Mithril  Basic  Advanced shards    │
+│ ● 12.4K  ● 5.3K  ● 2.9K  ◆ 30  ◆ 10                       [≡] │
+│  Gold     Iron    Silver  Basic  Advanced shards             │
 └──────────────────────────────────────────────────────────────┘
 ```
+
+Since SCRUM-12 the bar shows only what the player can have: Gold, Iron and both shards always, **Silver once
+Tier 3 is reached** (or there is some), **Mithril only if there is some** (it comes from Tier 5, after the
+prototype).
+
+**Header (SCRUM-12):** under the tier and the next-goal pill, one line shows what the Mine makes per hour and
+which Expedition is farming and for how long, e.g. "Mine +120 Gold, +40 Iron /h · Spore Caverns farming 3.2 h".
+It shows the farming time, not a count of materials (team decision 2026-11-24).
 
 Tap it for the **Resources panel**: every resource by group (Mine, Shards, Expedition materials, Boss materials,
 Other). Each rare material has a line under it saying where it comes from, following the player's progress
@@ -107,7 +127,8 @@ bottom right.
 ┌──────────────┐
 │ ▬▬▬▬▬▬▬▬▬▬▬▬ │  gold bar = selected
 │ ┌──────────┐ │
-│ │    T     │ │  portrait placeholder: class colour + initial
+│ │ art   (⛨)│ │  portrait (Miners: placeholder art; Adventurers: class colour + initial),
+│ │ RARE     │ │  rarity frame and label, class / trait icon in the corner (SCRUM-12, SCRUM-37)
 │ └──────────┘ │
 │ Common Tank  │
 │ Tank · Lv 12/20
@@ -115,6 +136,20 @@ bottom right.
 │ Team         │  Team / Bench (Adventurers), Mining / Resting (Miners), Busy (on an Expedition)
 └──────────────┘
 ```
+
+**Icons (SCRUM-12, `GreyboxIcons.cs`):** drawn in code until real icons come with the art (SCRUM-13).
+
+| Class | Icon | Miner trait | Icon | Gear slot | Icon |
+|---|---|---|---|---|---|
+| Tank | shield | Gold | coin | Weapon | sword |
+| Fighter | sword | Ore | gem | Armor | shield |
+| Archer | bow | Speed | lightning bolt | Tool | pickaxe |
+| Mage | star | | | | |
+| Support | plus | | | | |
+
+They're on Minion cards (corner badge), team slots, the "Level up your team" rows and the Smith (per Minion,
+and per gear row). The Smith also shows each Minion's name in its rarity colour and a level bar per gear item
+(gold, green at the cap).
 
 ### 3.4 "Where to get it"
 
@@ -128,6 +163,10 @@ missing resource comes from:
 ---
 
 ## 4. Screens
+
+> Since SCRUM-12 the screens below are grouped in four tabs (§2): **4.1 HQ and 4.2 Mine are Home** (Collect all
+> replaces the separate Collect buttons; the Miner grid is on Team → Miners), **4.3 Exped. and 4.6 Boss are Fight**,
+> **4.4 Minions is Team**. The cards themselves are unchanged.
 
 ### 4.1 HQ (home)
 

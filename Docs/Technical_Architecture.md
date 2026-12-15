@@ -535,6 +535,23 @@ placement: the player only picks Minions for slots.
   action completes one, and the HQ red dot.
 - Tests: `DailyTests`, `AchievementTests`.
 
+### SCRUM-12: four tabs and Collect all
+
+- **Navigation** (team choice 2026-12-15, option B of the [mock-ups](images/navigation_options_SCRUM-12.png)): the
+  grey-box screen has four tabs, Home (was HQ + Mine), Fight (was Boss + Exped.), Team (was Minions) and Smith.
+  `NextGoal` places map to them (Boss and Expeditions → Fight, Minions → Team, Mine → Home).
+- **Collect all:** `ExpeditionService.CollectWhileRunning` banks and moves the whole units into the wallet without
+  stopping the Expedition (fractions stay, so collecting often loses nothing; its running time isn't reset).
+  `GameSession.CollectAll` collects the Mine and that, logs `collect_all` and counts for both daily missions. The
+  "collect the Expedition" next goal uses it too.
+- Tests: `GameSessionTests` (Collect all keeps the Expedition running; collecting every 15 minutes gives the same
+  as once after 3 hours).
+- **HUD and design system** (same day): the resource bar shows only what the player can have (Silver from Tier 3,
+  Mithril only if owned); a production line under the header (Mine per hour, which Expedition is farming and for
+  how long); `GreyboxIcons` draws class, Miner-trait and gear-slot icons in code (4×4 supersampled shapes), used on
+  Minion cards, team slots, the level-up rows and the Smith; the Smith shows names in rarity colours and a level
+  bar per gear item.
+
 ## 12. Team decisions (2026-11-17)
 
 1. **Branch naming:** `SCRUM-<n>-<topic>`, as in §10.

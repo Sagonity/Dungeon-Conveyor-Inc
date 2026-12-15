@@ -21,7 +21,9 @@ using UnityEngine;
 /// <summary>
 /// Game screen for the core loop playtest (SCRUM-30, SCRUM-8), styled after the team's UI
 /// mock-up: resource bar, tier header, bronze-framed cards with gold buttons, and a bottom
-/// tab bar (HQ, Mine, Exped., Minions, Smith, Boss).
+/// tab bar. Since SCRUM-12 there are 4 tabs (playtest: "I needed to navigate all over the place"):
+/// Home (Collect all, daily, production, next tier, achievements), Fight (boss and Expeditions together),
+/// Team (Adventure team and Miners, levels, summoning) and Smith.
 ///
 /// Drawn with IMGUI and generated textures, so it needs no scene setup. The first art (SCRUM-37) is
 /// loaded from Resources/Art: the background, boss sprite sheets and a Miner placeholder portrait;
@@ -31,17 +33,17 @@ using UnityEngine;
 /// </summary>
 public class GreyboxGameScreen : MonoBehaviour
 {
-    enum Tab { HQ, Mine, Expeditions, Minions, Smith, Boss }
+    enum Tab { Home, Fight, Team, Smith }
     enum Overlay { None, Resources, Settings }
     enum Mood { Neutral, Good, Bad }
 
-    static readonly string[] TabNames = { "HQ", "Mine", "Exped.", "Minions", "Smith", "Boss" };
+    static readonly string[] TabNames = { "Home", "Fight", "Team", "Smith" };
 
     const float ReferenceSize = 1080f;
     const float MaxColumn = 1080f;
     const float TouchTarget = 130f;
     const float TopBarHeight = 120f;
-    const float HeaderHeight = 84f;
+    const float HeaderHeight = 124f; // tier + next goal, then the production line (SCRUM-12)
     const float NavHeight = 170f;
     const float Side = 24f;
     const float DragThreshold = 18f;
@@ -63,7 +65,7 @@ public class GreyboxGameScreen : MonoBehaviour
     static readonly Color EpicPurple = Hex("A35CFF");
     static readonly Color LegendaryGold = Hex("FFB02E");
 
-    Tab tab = Tab.HQ;
+    Tab tab = Tab.Home;
     Tab? loggedTab; // last tab written to the playtest log (SCRUM-8)
     string playtestNote = "";
     Overlay overlay;
@@ -72,7 +74,7 @@ public class GreyboxGameScreen : MonoBehaviour
     Mood messageMood;
     bool resetArmed;
     bool showMiners;
-    int selectedMinionId; // 0 = none; the Minions tab shows its detail card
+    int selectedMinionId; // 0 = none; the Team tab shows its detail card
     bool summonAdvanced;  // Summon card: Advanced instead of Basic shards
 
     // SCRUM-32: the last lost fight (for the "what to do next" hint) and a first clear to offer automating.
@@ -129,7 +131,7 @@ public class GreyboxGameScreen : MonoBehaviour
         // After a break of 5 minutes or more: the Welcome back card (SCRUM-16; a tester missed the one-line message).
         welcomeOpen = session.LoadStatus != LoadStatus.NewGame && session.Offline != null && session.Offline.HoursAway >= 5.0 / 60.0;
         Say(welcomeOpen ? "" : DescribeWelcome(session), Mood.Good);
-        tab = Tab.HQ;
+        tab = Tab.Home;
         loggedTab = null;
         playtestNote = "";
         lossName = "";
@@ -162,7 +164,7 @@ public class GreyboxGameScreen : MonoBehaviour
             // A new local day while playing: new missions, and finished ones from yesterday are given (SCRUM-16).
             DailyRefresh refresh = game.RefreshDaily();
             if (refresh.AutoClaimed.Count > 0) Say("A new day! Missions you finished yesterday were added: +" + Describe(refresh.AutoReward) + ".", Mood.Good);
-            else if (refresh.Refreshed) Say("A new day: new daily missions and a daily gift on HQ.", Mood.Good);
+            else if (refresh.Refreshed) Say("A new day: new daily missions and a daily gift on Home.", Mood.Good);
             AnnounceNewAchievements(game);
         }
         goal = NextGoal.For(game);
@@ -204,12 +206,10 @@ public class GreyboxGameScreen : MonoBehaviour
         DrawGoalCard(game);
         switch (tab)
         {
-            case Tab.HQ: DrawHQ(game); break;
-            case Tab.Mine: DrawMineTab(game); break;
-            case Tab.Expeditions: DrawExpeditionsTab(game); break;
-            case Tab.Minions: DrawMinionsTab(game); break;
+            case Tab.Home: DrawHome(game); break;
+            case Tab.Fight: DrawFightTab(game); break;
+            case Tab.Team: DrawMinionsTab(game); break;
             case Tab.Smith: DrawSmithTab(game); break;
-            case Tab.Boss: DrawBossTab(game); break;
         }
         GUILayout.Space(24f);
         GUILayout.EndScrollView();
@@ -228,21 +228,31 @@ public class GreyboxGameScreen : MonoBehaviour
 
     // ================================================================ Top bar, header, nav
 
-    static readonly ResourceId[] BarResources =
+    /// <summary>
+    /// The resource bar (SCRUM-12): Gold, Iron and the shards always; Silver once Tier 3 is reached (or there is some);
+    /// Mithril only if the player has any (it comes from Tier 5, after the prototype). Rare and boss materials are
+    /// in the Resources panel (tap the bar).
+    /// </summary>
+    static List<ResourceId> BarResources(GameSession game)
     {
-        ResourceId.Gold, ResourceId.Iron, ResourceId.Silver, ResourceId.Mithril,
-        ResourceId.BasicShard, ResourceId.AdvancedShard,
-    };
+        var ids = new List<ResourceId> { ResourceId.Gold, ResourceId.Iron };
+        if (game.Tiers.HighestUnlockedTier >= 3 || game.Wallet.Get(ResourceId.Silver) > 0) ids.Add(ResourceId.Silver);
+        if (game.Wallet.Get(ResourceId.Mithril) > 0) ids.Add(ResourceId.Mithril);
+        ids.Add(ResourceId.BasicShard);
+        ids.Add(ResourceId.AdvancedShard);
+        return ids;
+    }
 
     void DrawTopBar(GameSession game, Rect bar)
     {
         float menuSize = 96f;
-        float chipWidth = (bar.width - 2 * Side - menuSize) / BarResources.Length;
-        for (int i = 0; i < BarResources.Length; i++)
+        List<ResourceId> chips = BarResources(game);
+        float chipWidth = Mathf.Min(220f, (bar.width - 2 * Side - menuSize) / chips.Count);
+        for (int i = 0; i < chips.Count; i++)
         {
             var chip = new Rect(bar.x + Side + i * chipWidth, bar.y + 26f, chipWidth, 64f);
-            DrawIcon(new Rect(chip.x, chip.y + 8f, 48f, 48f), BarResources[i]);
-            GUI.Label(new Rect(chip.x + 56f, chip.y, chipWidth - 56f, 64f), Short(game.Wallet.Get(BarResources[i])), s.chip);
+            DrawIcon(new Rect(chip.x, chip.y + 8f, 48f, 48f), chips[i]);
+            GUI.Label(new Rect(chip.x + 56f, chip.y, chipWidth - 56f, 64f), Short(game.Wallet.Get(chips[i])), s.chip);
         }
 
         // Tap the resources to see every material.
@@ -260,14 +270,25 @@ public class GreyboxGameScreen : MonoBehaviour
     void DrawHeader(GameSession game, Rect header)
     {
         int tier = game.Mining.CurrentTier;
-        GUI.Label(new Rect(header.x + Side, header.y, header.width * 0.55f, header.height),
+        const float lineHeight = 84f;
+        GUI.Label(new Rect(header.x + Side, header.y, header.width * 0.55f, lineHeight),
             "<color=#A59C8C>TIER " + tier + " ·</color> " + TierName(tier).ToUpperInvariant(), s.header);
 
         string title = goal.ShortTitle.Length > 26 ? goal.ShortTitle.Substring(0, 25).TrimEnd() + "…" : goal.ShortTitle;
         string next = "Next: " + title;
         Vector2 size = s.pill.CalcSize(new GUIContent(next));
-        var pill = new Rect(header.xMax - Side - size.x, header.y + (header.height - size.y) / 2f, size.x, size.y);
+        var pill = new Rect(header.xMax - Side - size.x, header.y + (lineHeight - size.y) / 2f, size.x, size.y);
         GUI.Label(pill, next, s.pill);
+
+        // HUD (SCRUM-12): what the Mine makes per hour and which Expedition is farming, always in view.
+        var mine = new List<string>();
+        foreach (MinedAmount r in game.Mining.GetHourlyRates()) if (r.amount > 0) mine.Add("+" + Short(r.amount) + " " + Name(r.id));
+        ExpeditionDefinition running = game.Expeditions.Active;
+        string status = "<color=#A59C8C>Mine</color> " + (mine.Count > 0 ? string.Join(", ", mine) + " /h" : "no Miners") +
+                        "   <color=#A59C8C>·</color>   " + (running != null
+                            ? "<color=#B48CFF>" + running.displayName + "</color> farming " + Hours(game.Expeditions.HoursRunning)
+                            : "<color=#A59C8C>No Expedition farming</color>");
+        GUI.Label(new Rect(header.x + Side, header.y + lineHeight - 8f, header.width - 2 * Side, header.height - lineHeight + 8f), status, s.hud);
     }
 
     void DrawNav(GameSession game, Rect nav)
@@ -310,23 +331,21 @@ public class GreyboxGameScreen : MonoBehaviour
     {
         switch (t)
         {
-            case Tab.HQ:
-                return game.Daily.AnythingToClaim || game.Achievements.ReadyCount > 0; // gift, mission or achievement (SCRUM-16)
-            case Tab.Mine:
+            case Tab.Home:
+                // Something to collect or claim (SCRUM-12, SCRUM-16).
+                if (game.Daily.AnythingToClaim || game.Achievements.ReadyCount > 0) return true;
                 foreach (MinedAmount a in game.Mining.GetPending()) if (a.amount >= 1.0) return true;
                 return false;
-            case Tab.Expeditions:
+            case Tab.Fight:
                 foreach (ExpeditionDefinition e in game.Database.Expeditions)
                 {
                     if (e == null) continue;
                     if (game.Expeditions.CanFirstClear(e.id) == ExpeditionCheck.Ok) return true;
                     if (game.Expeditions.CanStart(e.id) == ExpeditionCheck.Ok) return true;
                 }
-                return false;
-            case Tab.Boss:
                 BossDefinition boss = game.Bosses.CurrentBoss;
                 return boss != null && !game.Bosses.IsDefeated(boss.id);
-            case Tab.Minions:
+            case Tab.Team:
                 return game.Roster.GetUnassigned(MinionKind.Adventure).Count > 0 &&
                        game.Roster.GetTeam().Count < game.Roster.AdventureSlots && !game.Roster.IsTeamBusy;
             default:
@@ -343,16 +362,54 @@ public class GreyboxGameScreen : MonoBehaviour
 
     // ================================================================ HQ
 
-    void DrawHQ(GameSession game)
+    // ================================================================ Home (SCRUM-12: was HQ and Mine)
+
+    void DrawHome(GameSession game)
     {
+        DrawCollectAllCard(game);
         DrawDailyCard(game);
-        DrawAchievementsCard(game);
         DrawLossHint(game);
         DrawAutomatePrompt(game);
         DrawProductionCard(game);
-        DrawExpeditionCard(game, true);
-        DrawSmithSummary(game);
-        DrawBossSummary(game);
+        DrawNextTierCard(game);
+        DrawAchievementsCard(game);
+    }
+
+    /// <summary>
+    /// One tap for everything waiting (SCRUM-12): the Mine, and the automated Expedition's loot while it keeps
+    /// running. The Expedition's materials aren't counted up here (team decision 2026-11-24).
+    /// </summary>
+    void DrawCollectAllCard(GameSession game)
+    {
+        var waiting = new List<KeyValuePair<ResourceId, double>>();
+        foreach (MinedAmount a in game.Mining.GetPending()) if (a.amount >= 1.0) waiting.Add(Pair(a.id, a.amount));
+        ExpeditionDefinition running = game.Expeditions.Active;
+        bool expeditionLoot = false;
+        if (running != null) foreach (MinedAmount a in game.Expeditions.GetPending()) if (a.amount >= 1.0) expeditionLoot = true;
+
+        BeginCard();
+        CardHeader("COLLECT ALL", waiting.Count > 0 || expeditionLoot ? "Ready" : "Nothing yet", waiting.Count > 0 || expeditionLoot ? s.pillGreen : s.pill);
+        if (waiting.Count > 0)
+        {
+            GUILayout.Label("Mine:", s.body);
+            ResourceLine(waiting, "+");
+        }
+        else GUILayout.Label("Mine: nothing to collect yet.", s.body);
+        GUILayout.Label(running == null ? "No automated Expedition running."
+            : expeditionLoot ? "<b>" + running.displayName + "</b> has loot waiting. Collected without stopping it."
+            : "<b>" + running.displayName + "</b> is farming.", s.small);
+        GUILayout.BeginHorizontal();
+        GUILayout.FlexibleSpace();
+        if (GoldButton("Collect all", 360f, waiting.Count > 0 || expeditionLoot))
+        {
+            CollectAllResult result = game.CollectAll();
+            var all = new List<ResourceAmount>(result.Mine);
+            all.AddRange(result.Expedition);
+            Say(result.Any ? "Collected " + Describe(all) + "." : "Nothing to collect yet.", Mood.Good);
+            Exit();
+        }
+        GUILayout.EndHorizontal();
+        EndCard();
     }
 
     /// <summary>HQ overview (SCRUM-9): everything earned per hour, from the Mine and the automated Expedition.</summary>
@@ -361,7 +418,7 @@ public class GreyboxGameScreen : MonoBehaviour
         MiningService mining = game.Mining;
         ExpeditionDefinition active = game.Expeditions.Active;
         BeginCard();
-        CardHeader("HQ · PRODUCTION", mining.GetWorkingMiners().Count > 0 ? "Running" : "No Miners",
+        CardHeader("PRODUCTION", mining.GetWorkingMiners().Count > 0 ? "Running" : "No Miners",
             mining.GetWorkingMiners().Count > 0 ? s.pillGreen : s.pillRed);
 
         GUILayout.Label("Per hour, in total", s.body);
@@ -370,74 +427,17 @@ public class GreyboxGameScreen : MonoBehaviour
         ResourceLine(perHour, "+");
         GUILayout.Label("Mine: " + DescribeRates(mining.GetHourlyRates()), s.small);
         GUILayout.Label(active != null
-            ? "Expedition " + active.displayName + ": " + DescribeRates(game.Expeditions.GetHourlyRates()) + " (collect when you stop it)"
+            ? "Expedition " + active.displayName + ": " + DescribeRates(game.Expeditions.GetHourlyRates()) + " (Collect all takes it)"
             : "No automated Expedition running.", s.small);
-
-        GUILayout.Space(8f);
-        GUILayout.Label("Waiting in the Mine", s.body);
-        var waiting = new List<KeyValuePair<ResourceId, double>>();
-        List<MinedAmount> pending = mining.GetPending();
-        foreach (MinedAmount r in mining.GetHourlyRates()) waiting.Add(Pair(r.id, MiningMath.Get(pending, r.id)));
-        ResourceLine(waiting, "+");
         GUILayout.BeginHorizontal();
+        GUILayout.Label("Miners " + mining.GetWorkingMiners().Count + "/" + game.Roster.MinerSlots + " · no limit, it keeps adding up", s.small);
         GUILayout.FlexibleSpace();
-        if (GoldButton("Collect", 300f))
-        {
-            List<ResourceAmount> collected = game.CollectMine();
-            Say(collected.Count > 0 ? "Collected " + Describe(collected) + "." : "Nothing to collect yet.", Mood.Good);
-            Exit();
-        }
+        if (GoldButton("Miners", 260f)) { tab = Tab.Team; showMiners = true; selectedMinionId = 0; scroll = Vector2.zero; Exit(); }
         GUILayout.EndHorizontal();
         EndCard();
     }
 
     // ================================================================ Mine
-
-    void DrawMineTab(GameSession game)
-    {
-        DrawMineCard(game);
-        DrawMinerCard(game);
-        DrawNextTierCard(game);
-    }
-
-    void DrawMineCard(GameSession game)
-    {
-        MiningService mining = game.Mining;
-        int miners = mining.GetWorkingMiners().Count;
-        BeginCard();
-        CardHeader("MINE", miners > 0 ? "Digging · " + miners + (miners == 1 ? " Miner" : " Miners") : "No Miners",
-            miners > 0 ? s.pillGreen : s.pillRed);
-
-        GUILayout.Label("Waiting to collect", s.body);
-        List<MinedAmount> rates = mining.GetHourlyRates();
-        List<MinedAmount> pending = mining.GetPending();
-        var waiting = new List<KeyValuePair<ResourceId, double>>();
-        foreach (MinedAmount r in rates) waiting.Add(Pair(r.id, MiningMath.Get(pending, r.id)));
-        ResourceLine(waiting, "+");
-
-        GUILayout.Label(DescribeRates(rates) + " per hour · no limit", s.small);
-        GUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
-        if (GoldButton("Collect", 300f))
-        {
-            List<ResourceAmount> collected = game.CollectMine();
-            Say(collected.Count > 0 ? "Collected " + Describe(collected) + "." : "Nothing to collect yet.", Mood.Good);
-            Exit();
-        }
-        GUILayout.EndHorizontal();
-        EndCard();
-    }
-
-    void DrawMinerCard(GameSession game)
-    {
-        RosterService roster = game.Roster;
-        BeginCard();
-        CardHeader("MINERS (" + roster.GetMiners().Count + "/" + roster.MinerSlots + ")", "Tap to assign", s.pill);
-        var all = new List<OwnedMinion>(roster.GetMiners());
-        all.AddRange(roster.GetUnassigned(MinionKind.Miner));
-        MinionGrid(game, all);
-        EndCard();
-    }
 
     void DrawNextTierCard(GameSession game)
     {
@@ -478,15 +478,6 @@ public class GreyboxGameScreen : MonoBehaviour
 
     // ================================================================ Expeditions
 
-    void DrawExpeditionsTab(GameSession game)
-    {
-        DrawLossHint(game);
-        DrawAutomatePrompt(game);
-        if (game.Expeditions.IsRunning) DrawExpeditionCard(game, false);
-        DrawTeamSlotsCard(game, "ADVENTURE TEAM", "Only one Expedition runs at a time.");
-        DrawExpeditionList(game);
-    }
-
     void DrawExpeditionCard(GameSession game, bool onHQ)
     {
         ExpeditionService expeditions = game.Expeditions;
@@ -521,7 +512,7 @@ public class GreyboxGameScreen : MonoBehaviour
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
-                if (GoldButton("Go", 300f)) { tab = Tab.Expeditions; scroll = Vector2.zero; Exit(); }
+                if (GoldButton("Go", 300f)) { tab = Tab.Fight; scroll = Vector2.zero; Exit(); }
                 GUILayout.EndHorizontal();
             }
         }
@@ -892,7 +883,7 @@ public class GreyboxGameScreen : MonoBehaviour
         Math.Round(fraction * 100f).ToString("0", CultureInfo.InvariantCulture) + "%";
 
     /// <summary>
-    /// Summoning (SCRUM-11; wireframes §4.6): pick the pool (follows the Minions tab: Miners or
+    /// Summoning (SCRUM-11; wireframes §4.6): pick the pool (follows the Team tab: Miners or
     /// Adventure) and the shard, see the real rates, summon one. Short on shards: says where they come from.
     /// </summary>
     void DrawSummonCard(GameSession game)
@@ -1010,7 +1001,7 @@ public class GreyboxGameScreen : MonoBehaviour
         ExpeditionDefinition running = game.Expeditions.Active;
         if (running != null)
         {
-            GUILayout.Label("<b>" + running.displayName + "</b> kept farming the whole time. Stop it on the Expeditions tab to collect.", s.small);
+            GUILayout.Label("<b>" + running.displayName + "</b> kept farming the whole time. Collect all takes its loot without stopping it.", s.small);
         }
         DailyRefresh start = game.StartRefresh;
         if (start != null && start.AutoClaimed.Count > 0)
@@ -1126,13 +1117,13 @@ public class GreyboxGameScreen : MonoBehaviour
         EndCard();
     }
 
-    /// <summary>Says so when an action completes an achievement (it's claimed on HQ).</summary>
+    /// <summary>Says so when an action completes an achievement (it's claimed on Home).</summary>
     void AnnounceNewAchievements(GameSession game)
     {
         foreach (AchievementProgress p in game.Achievements.GetAll())
         {
             if (!p.Complete || !knownComplete.Add(p.Definition.id) || p.Claimed) continue;
-            string text = "Achievement: " + p.Definition.text + "! Claim +" + Describe(p.Definition.reward) + " on HQ.";
+            string text = "Achievement: " + p.Definition.text + "! Claim +" + Describe(p.Definition.reward) + " on Home.";
             // Added under the message it came with (e.g. "Beat Vein Warden!"), not instead of it.
             if (string.IsNullOrEmpty(message)) Say(text, Mood.Good);
             else message += "\n" + text;
@@ -1372,6 +1363,11 @@ public class GreyboxGameScreen : MonoBehaviour
         // The frame in the rarity colour, on top of the picture's edges.
         DrawStyleTinted(portrait, s.portraitFrame, rarity);
 
+        // Class (or Miner trait) badge in the top-right corner (SCRUM-12).
+        var badge = new Rect(portrait.xMax - 62f, portrait.y + 10f, 52f, 52f);
+        DrawTinted(badge, s.circle, new Color(0.08f, 0.07f, 0.1f, 0.85f));
+        DrawTinted(new Rect(badge.x + 9f, badge.y + 9f, 34f, 34f), GreyboxIcons.Get(GreyboxIcons.ForMinion(d)), IconColor(d));
+
         string label = d.Rarity.ToString().ToUpperInvariant();
         float labelWidth = 26f + label.Length * 15f;
         var tag = new Rect(inner.x + 6f, inner.yMax - 38f, labelWidth, 32f);
@@ -1444,11 +1440,11 @@ public class GreyboxGameScreen : MonoBehaviour
                 Say(collected.Count > 0 ? "Collected " + Describe(collected) + ". Now level up your team." : "Nothing to collect yet.", Mood.Good);
                 return;
             case GoalKind.CollectExpedition:
-                // Stop & collect, then start the same Expedition again: one tap instead of three.
-                string expeditionId = goal.TargetId;
-                ExpeditionCollectResult stopped = game.StopExpedition();
-                ExpeditionCheck restarted = game.StartExpedition(expeditionId);
-                Say("Collected " + Describe(stopped.Collected) + "." + (restarted == ExpeditionCheck.Ok ? " The Expedition is running again." : ""), Mood.Good);
+                // Collect all (SCRUM-12): the loot comes in and the Expedition keeps running.
+                CollectAllResult all = game.CollectAll();
+                var got = new List<ResourceAmount>(all.Mine);
+                got.AddRange(all.Expedition);
+                Say(all.Any ? "Collected " + Describe(got) + ". The Expedition keeps running." : "Nothing to collect yet.", Mood.Good);
                 return;
             case GoalKind.SwapIn:
                 if (!int.TryParse(goal.TargetId, out int incoming)) return;
@@ -1459,7 +1455,7 @@ public class GreyboxGameScreen : MonoBehaviour
         }
         if (!target.HasValue) return;
         tab = target.Value;
-        if (tab == Tab.Minions || tab == Tab.Smith) showMiners = false;
+        if (tab == Tab.Team || tab == Tab.Smith) showMiners = false;
         scroll = Vector2.zero;
     }
 
@@ -1468,11 +1464,11 @@ public class GreyboxGameScreen : MonoBehaviour
         if (g == null) return null;
         switch (g.Place)
         {
-            case GoalPlace.Boss: return Tab.Boss;
-            case GoalPlace.Expeditions: return Tab.Expeditions;
-            case GoalPlace.Minions: return Tab.Minions;
+            case GoalPlace.Boss:
+            case GoalPlace.Expeditions: return Tab.Fight;
+            case GoalPlace.Minions: return Tab.Team;
             case GoalPlace.Smith: return Tab.Smith;
-            case GoalPlace.Mine: return Tab.Mine;
+            case GoalPlace.Mine: return Tab.Home;
             default: return null;
         }
     }
@@ -1490,7 +1486,7 @@ public class GreyboxGameScreen : MonoBehaviour
     }
 
     /// <summary>
-    /// After a boss win (finding 3): the Boss tab now shows the next, much stronger boss. Say what
+    /// After a boss win (finding 3): the Fight tab now shows the next, much stronger boss. Say what
     /// just happened and how far away the next one is, before the player taps Fight again.
     /// </summary>
     void DrawBossWinCard(GameSession game, BossDefinition next)
@@ -1514,7 +1510,7 @@ public class GreyboxGameScreen : MonoBehaviour
         }
         GUILayout.BeginHorizontal();
         Tab? target = GoalTab(goal);
-        if (target.HasValue && target.Value != Tab.Boss && GoldButton("Next goal", 320f))
+        if (target.HasValue && target.Value != Tab.Fight && GoldButton("Next goal", 320f))
         {
             bossWinName = "";
             DoGoal(game, target);
@@ -1549,7 +1545,7 @@ public class GreyboxGameScreen : MonoBehaviour
     }
 
     /// <summary>
-    /// Level up the Minions that work, right at the top of the Minions tab (finding 4: a tester opened
+    /// Level up the Minions that work, right at the top of the Team tab (finding 4: a tester opened
     /// this tab 6 times and never found Level Up; Max ×N was often missed).
     /// </summary>
     void DrawQuickLevelCard(GameSession game)
@@ -1570,6 +1566,7 @@ public class GreyboxGameScreen : MonoBehaviour
             bool atCap = level.Status == MinionUpgradeStatus.AtLevelCap;
 
             GUILayout.BeginHorizontal(s.row);
+            RowIcon(GreyboxIcons.ForMinion(d), IconColor(d));
             GUILayout.BeginVertical();
             string stat = miners ? Format(Strength(game, m)) + " mining power" : Format(Math.Floor(Strength(game, m))) + " power";
             GUILayout.Label("<b>" + d.DisplayName + "</b> <color=#A59C8C>· Lv " + m.level + "/" + game.Minions.GetMaxLevel(m) + " · " + stat + "</color>", s.body);
@@ -1699,7 +1696,7 @@ public class GreyboxGameScreen : MonoBehaviour
         if (GoldButton("Level up", 280f))
         {
             game.LogView("loss_hint Minions");
-            tab = Tab.Minions; showMiners = false; scroll = Vector2.zero; Exit();
+            tab = Tab.Team; showMiners = false; scroll = Vector2.zero; Exit();
         }
         if (GoldButton("Upgrade gear", 300f))
         {
@@ -1762,20 +1759,6 @@ public class GreyboxGameScreen : MonoBehaviour
         EndCard();
     }
 
-    /// <summary>HQ: the Smith's rank and a shortcut to the Smith tab.</summary>
-    void DrawSmithSummary(GameSession game)
-    {
-        SmithService smith = game.Smith;
-        BeginCard();
-        CardHeader("SMITH", "Rank " + smith.Rank + "/" + smith.MaxRank, s.pillGold);
-        GUILayout.Label("Upgrade each Minion's gear with Gold and ores. Breakthroughs use rare Expedition materials.", s.body);
-        GUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
-        if (GoldButton("Go", 300f)) { tab = Tab.Smith; scroll = Vector2.zero; Exit(); }
-        GUILayout.EndHorizontal();
-        EndCard();
-    }
-
     /// <summary>
     /// The Smith (SCRUM-9): learn ranks with boss materials, then upgrade and break through each
     /// Minion's own gear. Every row says what's missing and where to get it.
@@ -1807,8 +1790,12 @@ public class GreyboxGameScreen : MonoBehaviour
             MinionDefinition d = game.Database.FindMinion(m.definitionId);
             if (d == null) continue;
             GUILayout.Space(10f);
-            GUILayout.Label("<b>" + d.DisplayName + "</b> <color=#A59C8C>· " + (roster.IsAssigned(m.instanceId) ? (showMiners ? "Mining" : "Team")
-                : (showMiners ? "Resting · doesn't mine" : "Bench · doesn't fight")) + "</color>", s.body);
+            GUILayout.BeginHorizontal();
+            RowIcon(GreyboxIcons.ForMinion(d), IconColor(d));
+            GUILayout.Label("<b><color=#" + ColorHex(RarityColor(d.Rarity)) + ">" + d.DisplayName + "</color></b> <color=#A59C8C>· " +
+                            (roster.IsAssigned(m.instanceId) ? (showMiners ? "Mining" : "Team")
+                                : (showMiners ? "Resting · doesn't mine" : "Bench · doesn't fight")) + "</color>", s.body);
+            GUILayout.EndHorizontal();
             foreach (EquipmentSlot slot in EquipmentRules.SlotsFor(d.Kind)) GearRow(game, m, d, slot);
         }
         EndCard();
@@ -1860,10 +1847,13 @@ public class GreyboxGameScreen : MonoBehaviour
         SmithCheck check = atCap ? smith.CheckBreakthrough(m.instanceId, slot, game.Wallet) : upgrade;
 
         GUILayout.BeginHorizontal(s.row);
+        GUILayout.Space(16f);
+        RowIcon(GreyboxIcons.ForSlot(slot), Muted, 40f);
         GUILayout.BeginVertical();
         string bonus = "+" + Percent(rules.GetBonus(level)) +
                        (!atCap ? " <color=#5FD88C>→ +" + Percent(rules.GetBonus(level + 1)) + "</color>" : "");
         GUILayout.Label(rules.displayName + " Lv " + level + "/" + max + " <color=#A59C8C>·</color> " + bonus + " " + effect, s.body);
+        LevelBar(level, max);
         if (atCap && check.Status == SmithStatus.NoMore)
         {
             GUILayout.Label("Fully upgraded.", s.small);
@@ -1932,23 +1922,11 @@ public class GreyboxGameScreen : MonoBehaviour
 
     // ================================================================ Boss
 
-    void DrawBossSummary(GameSession game)
-    {
-        BossDefinition boss = game.Bosses.CurrentBoss;
-        if (boss == null) return;
-        float power = game.Bosses.GetTeamPower();
-        BeginCard();
-        CardHeader("BOSS · " + boss.displayName.ToUpperInvariant(), "Free · unlimited tries", s.pill);
-        GUILayout.Label(TeamVsRecommended(power, boss.recommendedPower), s.body);
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(game.Bosses.IsDefeated(boss.id) ? "Beaten · fight again for its material" : "Win: unique boss material + new Expeditions", s.small);
-        GUILayout.FlexibleSpace();
-        if (GoldButton("Go", 300f)) { tab = Tab.Boss; scroll = Vector2.zero; Exit(); }
-        GUILayout.EndHorizontal();
-        EndCard();
-    }
-
-    void DrawBossTab(GameSession game)
+    /// <summary>
+    /// Fight (SCRUM-12: was Boss and Exped.): the current boss, then the Expeditions (first clears and
+    /// automation), then the team and the other bosses.
+    /// </summary>
+    void DrawFightTab(GameSession game)
     {
         BossDefinition boss = game.Bosses.CurrentBoss;
         if (boss == null)
@@ -1961,6 +1939,7 @@ public class GreyboxGameScreen : MonoBehaviour
 
         DrawLossHint(game);
         DrawBossWinCard(game, boss);
+        DrawAutomatePrompt(game);
 
         // Boss art (SCRUM-37): the sprite sheet, or an animated placeholder.
         Rect art = GUILayoutUtility.GetRect(100f, 380f, GUILayout.ExpandWidth(true), GUILayout.Height(380f));
@@ -2023,7 +2002,11 @@ public class GreyboxGameScreen : MonoBehaviour
         }
         EndCard();
 
-        DrawTeamSlotsCard(game, "YOUR TEAM", null);
+        // The Expeditions, right under the boss (they were their own tab before SCRUM-12).
+        if (game.Expeditions.IsRunning) DrawExpeditionCard(game, false);
+        DrawExpeditionList(game);
+
+        DrawTeamSlotsCard(game, "YOUR TEAM", "Only one Expedition runs at a time; the team is busy while it runs.");
         BeginCard();
         GUILayout.BeginHorizontal();
         GUILayout.Label("Recommended", s.body);
@@ -2087,14 +2070,15 @@ public class GreyboxGameScreen : MonoBehaviour
                 GUI.Box(slot, GUIContent.none, s.slotOn);
                 DrawTinted(new Rect(slot.x + 10f, slot.y + 10f, slot.width - 20f, slot.height - 20f), s.roundedWhite,
                     (d != null ? ClassColor(d) : Muted) * 0.5f + new Color(0, 0, 0, 0.5f));
-                GUI.Label(slot, roster.IsTeamBusy ? "BUSY" : d != null ? d.Role.ToString().Substring(0, 1) : "?",
-                    roster.IsTeamBusy ? s.slotBusy : s.slotLetter);
+                if (roster.IsTeamBusy || d == null) GUI.Label(slot, roster.IsTeamBusy ? "BUSY" : "?", roster.IsTeamBusy ? s.slotBusy : s.slotLetter);
+                else DrawTinted(new Rect(slot.x + 28f, slot.y + 28f, slot.width - 56f, slot.height - 56f),
+                    GreyboxIcons.Get(GreyboxIcons.ForMinion(d)), Color.white);
             }
             else
             {
                 GUI.Box(slot, GUIContent.none, s.slot);
                 GUI.Label(slot, "+", s.slotLetter);
-                if (GUI.Button(slot, GUIContent.none, GUIStyle.none)) { tab = Tab.Minions; showMiners = false; Exit(); }
+                if (GUI.Button(slot, GUIContent.none, GUIStyle.none)) { tab = Tab.Team; showMiners = false; Exit(); }
             }
             GUILayout.Space(16f);
         }
@@ -2397,7 +2381,7 @@ public class GreyboxGameScreen : MonoBehaviour
                       Describe(offline.Mine) + " waiting.";
         // The Expedition's rare materials aren't counted up here (team decision 2026-11-24).
         ExpeditionDefinition running = session.Expeditions.Active;
-        if (running != null) text += " " + running.displayName + " is still farming; stop it to collect.";
+        if (running != null) text += " " + running.displayName + " is still farming; Collect all takes its loot.";
         return text + "  (tap to close)";
     }
 
@@ -2628,6 +2612,36 @@ public class GreyboxGameScreen : MonoBehaviour
         }
     }
 
+    /// <summary>The colour of a Minion's class or Miner-trait icon (SCRUM-12).</summary>
+    static Color IconColor(MinionDefinition d)
+    {
+        if (d.Kind != MinionKind.Miner) return Color.Lerp(ClassColor(d), Color.white, 0.25f);
+        switch (d.MinerTrait)
+        {
+            case MinerTrait.Ore: return Hex("B0B8C0");
+            case MinerTrait.Speed: return Hex("7FD3FF");
+            default: return Gold;
+        }
+    }
+
+    /// <summary>A thin bar: level out of the cap (SCRUM-12 Smith styling).</summary>
+    void LevelBar(int level, int max)
+    {
+        Rect r = GUILayoutUtility.GetRect(100f, 14f, GUILayout.ExpandWidth(true), GUILayout.Height(14f));
+        var back = new Rect(r.x, r.y + 2f, Mathf.Min(r.width, 420f), 10f);
+        DrawStyleTinted(back, s.portraitFill, Hex("2A2430"));
+        float share = max > 0 ? Mathf.Clamp01((float)level / max) : 0f;
+        if (share > 0f) DrawStyleTinted(new Rect(back.x, back.y, Mathf.Max(back.height, back.width * share), back.height), s.portraitFill, level >= max ? Green : Gold);
+    }
+
+    /// <summary>A small icon at the start of a GUILayout row.</summary>
+    void RowIcon(GreyboxIcons.Shape shape, Color color, float size = 44f)
+    {
+        Rect r = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+        DrawTinted(new Rect(r.x, r.y + 6f, size - 4f, size - 4f), GreyboxIcons.Get(shape), color);
+        GUILayout.Space(10f);
+    }
+
     static Color ClassColor(MinionDefinition d)
     {
         if (d.Kind == MinionKind.Miner) return Gold;
@@ -2691,7 +2705,7 @@ public class GreyboxGameScreen : MonoBehaviour
         public readonly GUIStyle goldButton, darkButton, iconButton, segment, segmentOn;
         public readonly GUIStyle chip, chipInline, iconLetter, nav, navSelected;
         public readonly GUIStyle minionCard, minionCardOn, minionName, minionSub, portraitLetter, rarityLabel, bossLetter;
-        public readonly GUIStyle portraitFill, portraitFrame, dayLabel, dayLabelDark;
+        public readonly GUIStyle portraitFill, portraitFrame, dayLabel, dayLabelDark, hud;
         public readonly GUIStyle tagGreen, tagPurple, tagMuted, slot, slotOn, slotLetter, slotBusy;
         public readonly GUIStyle toast, toastGood, toastBad, panelHeading, panelText, artLabel;
 
@@ -2759,6 +2773,9 @@ public class GreyboxGameScreen : MonoBehaviour
             // White, tinted when drawn (DrawStyleTinted). 9-sliced, so the corners stay round at any size.
             portraitFill = Box(Color.white, Color.white, 12, 0, 0);
             portraitFrame = Box(new Color(1f, 1f, 1f, 0f), Color.white, 12, 6, 0);
+            hud = Font(24, Text, FontStyle.Normal);
+            hud.alignment = TextAnchor.MiddleLeft;
+            hud.clipping = TextClipping.Clip;
             dayLabel = Font(22, Text, FontStyle.Bold);
             dayLabel.alignment = TextAnchor.MiddleCenter;
             dayLabelDark = Font(22, Hex("15121A"), FontStyle.Bold);
