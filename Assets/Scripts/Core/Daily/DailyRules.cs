@@ -16,7 +16,7 @@ namespace Deepshaft.Daily
         GearUpgrades,
         /// <summary>Boss fights and Expedition first clears, won or lost.</summary>
         Fights,
-        /// <summary>Automated Expeditions stopped with something collected.</summary>
+        /// <summary>Automated Expedition loot collected (by stopping it or with Collect all).</summary>
         CollectExpedition,
         /// <summary>Summons, new Minion or duplicate.</summary>
         Summons,
@@ -99,7 +99,7 @@ namespace Deepshaft.Daily
                     new MissionDefinition("level_up_10", "Buy 10 Minion levels", MissionKind.LevelUps, 10, shards),
                     new MissionDefinition("gear_5", "Buy 5 gear levels at the Smith", MissionKind.GearUpgrades, 5, shards),
                     new MissionDefinition("fight_3", "Fight 3 times (bosses or first clears, win or lose)", MissionKind.Fights, 3, shards),
-                    new MissionDefinition("collect_expedition_1", "Stop and collect an automated Expedition", MissionKind.CollectExpedition, 1, shards, afterFirstClear: true),
+                    new MissionDefinition("collect_expedition_1", "Collect an automated Expedition's loot", MissionKind.CollectExpedition, 1, shards, afterFirstClear: true),
                     new MissionDefinition("summon_2", "Summon 2 Minions", MissionKind.Summons, 2, shards, afterFirstClear: true),
                 },
             };

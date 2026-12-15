@@ -21,6 +21,20 @@ using UnityEngine;
 
 namespace Deepshaft.Session
 {
+    /// <summary>What "Collect all" brought in (SCRUM-12).</summary>
+    public sealed class CollectAllResult
+    {
+        public CollectAllResult(List<ResourceAmount> mine, List<ResourceAmount> expedition)
+        {
+            Mine = mine;
+            Expedition = expedition;
+        }
+
+        public IReadOnlyList<ResourceAmount> Mine { get; }
+        public IReadOnlyList<ResourceAmount> Expedition { get; }
+        public bool Any => Mine.Count > 0 || Expedition.Count > 0;
+    }
+
     /// <summary>What happened while the player was away, for the "Welcome back" message.</summary>
     public sealed class OfflineReport
     {
@@ -177,6 +191,20 @@ namespace Deepshaft.Session
             Playtest.Add("collect_mine", Describe(collected));
             if (collected.Count > 0) Track(MissionKind.CollectMine, 1);
             return Done(collected);
+        }
+
+        /// <summary>
+        /// "Collect all" (SCRUM-12): the Mine, plus the automated Expedition's loot while it keeps running.
+        /// Counts for the daily missions like collecting each by hand.
+        /// </summary>
+        public CollectAllResult CollectAll()
+        {
+            List<ResourceAmount> mine = Mining.Collect(Wallet);
+            List<ResourceAmount> expedition = Expeditions.CollectWhileRunning(Wallet);
+            Playtest.Add("collect_all", "mine=" + Describe(mine) + " expedition=" + Describe(expedition));
+            if (mine.Count > 0) Track(MissionKind.CollectMine, 1);
+            if (expedition.Count > 0) Track(MissionKind.CollectExpedition, 1);
+            return Done(new CollectAllResult(mine, expedition));
         }
 
         // ---------- Daily (SCRUM-16) ----------

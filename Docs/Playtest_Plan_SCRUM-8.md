@@ -195,7 +195,8 @@ is kept in the save, so it survives app restarts. **Reset game deletes it**, so 
 | type | detail (example) | Use |
 |---|---|---|
 | `new_game` / `session_start` | `hours_away=8.0 tier=2 waiting_mine=… waiting_expedition=…` | Session boundaries (C4, C5) |
-| `view` | `tab Minions` / `loss_hint Minions` / `loss_hint Smith` | Where the tester went, e.g. after a loss (C2); `loss_hint …` = a button on the "Lost to …" card |
+| `view` | `tab Team` / `loss_hint Minions` / `loss_hint Smith` | Where the tester went, e.g. after a loss (C2); `loss_hint …` = a button on the "Lost to …" card. Tabs since SCRUM-12: Home, Fight, Team, Smith (round 1 logs have HQ, Mine, Exped., Minions, Smith, Boss) |
+| `collect_all` | `mine=340 Gold, 90 Iron expedition=6 SporeSilk` | Collect all on Home (SCRUM-12) |
 | `collect_mine` | `412 Gold + 160 Iron` | |
 | `level_up` / `minion_breakthrough` | `Minion_Tank:C#3 Ok level=5` / `CantAfford` | Upgrades (C4); failed taps show confusion |
 | `level_up_max` / `gear_upgrade_max` | `Minion_Tank:C#3 levels=7 level=10` | Several levels in one tap (C4) |

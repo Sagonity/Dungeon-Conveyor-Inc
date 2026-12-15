@@ -170,8 +170,7 @@ namespace Deepshaft.Tests
                         game.StopExpedition();
                         break;
                     case GoalKind.CollectExpedition:
-                        game.StopExpedition();
-                        game.StartExpedition(goal.TargetId);
+                        game.CollectAll();
                         break;
                     case GoalKind.SwapIn:
                         int incoming = int.Parse(goal.TargetId);

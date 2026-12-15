@@ -65,13 +65,25 @@ wide, inside the device safe area.
                      │                                              │
                      │            content of the tab                │  scrolls
                      │                                              │
-                     │  HQ   Mine   Exped.  Minions  Smith   Boss   │  tab bar (red dot = something to do)
+                     │     Home       Fight       Team      Smith    │  tab bar (red dot = something to do)
                      └──────────────────────────────────────────────┘
 ```
 
-- **Six tabs**, always one tap away: HQ, Mine, Exped., Minions, Smith, Boss.
-- **Red dots** on tabs: Mine has something to collect · an Expedition can be first-cleared or automated ·
-  the current tier's boss isn't beaten · there's a free team slot and a benched Adventurer.
+- **Four tabs** since SCRUM-12 (2026-12-15; was six: HQ, Mine, Exped., Minions, Smith, Boss). A playtester said
+  "I needed to navigate all over the place to improve my miners and collect rewards". The team picked option B
+  of four ([mock-ups](images/navigation_options_SCRUM-12.png)):
+
+  | Tab | Holds | Was |
+  |---|---|---|
+  | **Home** | Collect all, Daily, a lost-fight hint, "automate it" prompt, Production (→ Miners), Next tier, Achievements | HQ + Mine |
+  | **Fight** | The current boss (art, Fight), the running Expedition, the Expedition list, the team, other bosses | Boss + Exped. |
+  | **Team** | Adventure team and Miners (toggle), Level up your team, the grid, Minion detail, Summon | Minions |
+  | **Smith** | Smith rank, gear for every Minion | Smith |
+
+- **Collect all** (Home) takes the Mine and the automated Expedition's loot in one tap; the Expedition keeps
+  running and its materials aren't counted up on screen (team decision 2026-11-24).
+- **Red dots** on tabs: Home has something to collect or claim · Fight has an Expedition to first-clear or
+  automate, or the current tier's boss isn't beaten · Team has a free team slot and a benched Adventurer.
 - **Header:** the current mine tier and a pill with the next goal ("Next: beat The Rooted Elder").
 - **Messages** (results, errors) appear as a toast at the top of the content; tap to close.
 - **Overlays:** the resource bar opens the Resources panel; the ≡ button opens Settings. Tapping outside closes them.
@@ -128,6 +140,10 @@ missing resource comes from:
 ---
 
 ## 4. Screens
+
+> Since SCRUM-12 the screens below are grouped in four tabs (§2): **4.1 HQ and 4.2 Mine are Home** (Collect all
+> replaces the separate Collect buttons; the Miner grid is on Team → Miners), **4.3 Exped. and 4.6 Boss are Fight**,
+> **4.4 Minions is Team**. The cards themselves are unchanged.
 
 ### 4.1 HQ (home)
 
