@@ -137,13 +137,14 @@ bottom right.
 └──────────────┘
 ```
 
-**Icons (SCRUM-12, `GreyboxIcons.cs`):** drawn in code until real icons come with the art (SCRUM-13).
+**Icons (SCRUM-12, `GreyboxIcons.cs`):** art icons from the team (2026-12-15) in `Resources/Art/Icons`, cut from
+their picture onto transparent 128 × 128 PNGs. If one is missing, a shape drawn in code is used instead.
 
 | Class | Icon | Miner trait | Icon | Gear slot | Icon |
 |---|---|---|---|---|---|
 | Tank | shield | Gold | coin | Weapon | sword |
 | Fighter | sword | Ore | gem | Armor | shield |
-| Archer | bow | Speed | lightning bolt | Tool | pickaxe |
+| Archer | bow | Speed | winged boot | Tool | pickaxe |
 | Mage | star | | | | |
 | Support | plus | | | | |
 

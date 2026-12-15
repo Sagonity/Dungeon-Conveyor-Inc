@@ -1366,7 +1366,7 @@ public class GreyboxGameScreen : MonoBehaviour
         // Class (or Miner trait) badge in the top-right corner (SCRUM-12).
         var badge = new Rect(portrait.xMax - 62f, portrait.y + 10f, 52f, 52f);
         DrawTinted(badge, s.circle, new Color(0.08f, 0.07f, 0.1f, 0.85f));
-        DrawTinted(new Rect(badge.x + 9f, badge.y + 9f, 34f, 34f), GreyboxIcons.Get(GreyboxIcons.ForMinion(d)), IconColor(d));
+        GreyboxIcons.Draw(new Rect(badge.x + 7f, badge.y + 7f, 38f, 38f), GreyboxIcons.ForMinion(d), IconColor(d));
 
         string label = d.Rarity.ToString().ToUpperInvariant();
         float labelWidth = 26f + label.Length * 15f;
@@ -2071,8 +2071,8 @@ public class GreyboxGameScreen : MonoBehaviour
                 DrawTinted(new Rect(slot.x + 10f, slot.y + 10f, slot.width - 20f, slot.height - 20f), s.roundedWhite,
                     (d != null ? ClassColor(d) : Muted) * 0.5f + new Color(0, 0, 0, 0.5f));
                 if (roster.IsTeamBusy || d == null) GUI.Label(slot, roster.IsTeamBusy ? "BUSY" : "?", roster.IsTeamBusy ? s.slotBusy : s.slotLetter);
-                else DrawTinted(new Rect(slot.x + 28f, slot.y + 28f, slot.width - 56f, slot.height - 56f),
-                    GreyboxIcons.Get(GreyboxIcons.ForMinion(d)), Color.white);
+                else GreyboxIcons.Draw(new Rect(slot.x + 24f, slot.y + 24f, slot.width - 48f, slot.height - 48f),
+                    GreyboxIcons.ForMinion(d), Color.white);
             }
             else
             {
@@ -2638,7 +2638,7 @@ public class GreyboxGameScreen : MonoBehaviour
     void RowIcon(GreyboxIcons.Shape shape, Color color, float size = 44f)
     {
         Rect r = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
-        DrawTinted(new Rect(r.x, r.y + 6f, size - 4f, size - 4f), GreyboxIcons.Get(shape), color);
+        if (Event.current.type == EventType.Repaint) GreyboxIcons.Draw(new Rect(r.x, r.y + 6f, size - 4f, size - 4f), shape, color);
         GUILayout.Space(10f);
     }
 

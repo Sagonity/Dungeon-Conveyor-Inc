@@ -5,15 +5,52 @@ using Deepshaft.Minions;
 using UnityEngine;
 
 /// <summary>
-/// Simple white icons drawn in code for the grey-box screen (SCRUM-12), tinted when drawn: the five classes, the
-/// three Miner traits and the three gear slots. Placeholders until real icons come with the art (SCRUM-13).
-/// Each shape is a test "is this point inside?" in a 0–1 square (y down), sampled 4×4 per pixel for smooth edges.
+/// Icons for the grey-box screen (SCRUM-12): the five classes, the three Miner traits and the three gear slots.
+/// The art icons in <c>Resources/Art/Icons</c> (from the team, 2026-12-15) are used when they're there and drawn
+/// as they are; otherwise a white shape drawn in code, tinted. Each code shape is a test "is this point inside?"
+/// in a 0–1 square (y down), sampled 4×4 per pixel for smooth edges.
 /// </summary>
 public static class GreyboxIcons
 {
     public enum Shape { Shield, Sword, Bow, Star, Plus, Coin, Ore, Bolt, Pickaxe }
 
     static readonly Dictionary<Shape, Texture2D> Cache = new Dictionary<Shape, Texture2D>();
+    static readonly Dictionary<Shape, Texture2D> ArtCache = new Dictionary<Shape, Texture2D>();
+
+    /// <summary>The art icon's Resources path for a shape (the Speed trait's icon is a winged boot).</summary>
+    static string ArtPath(Shape shape)
+    {
+        switch (shape)
+        {
+            case Shape.Bolt: return "Art/Icons/icon_speed";
+            default: return "Art/Icons/icon_" + shape.ToString().ToLowerInvariant();
+        }
+    }
+
+    /// <summary>The art icon, or null if it isn't in the project (then use <see cref="Get"/>, tinted).</summary>
+    public static Texture2D Art(Shape shape)
+    {
+        if (!ArtCache.TryGetValue(shape, out Texture2D t))
+        {
+            t = Resources.Load<Texture2D>(ArtPath(shape));
+            ArtCache[shape] = t;
+        }
+        return t;
+    }
+
+    /// <summary>
+    /// Draws the icon: the art as it is, or the code shape in <paramref name="tint"/>. Repaint only; respects GUI.enabled.
+    /// </summary>
+    public static void Draw(Rect r, Shape shape, Color tint)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        Texture2D art = Art(shape);
+        Color color = art != null ? Color.white : tint;
+        Color old = GUI.color;
+        GUI.color = GUI.enabled ? color : new Color(color.r, color.g, color.b, color.a * 0.5f);
+        GUI.DrawTexture(r, art != null ? art : Get(shape));
+        GUI.color = old;
+    }
 
     /// <summary>Tank shield, Fighter sword, Archer bow, Mage star, Support plus; Miners: Gold coin, Ore gem, Speed bolt.</summary>
     public static Shape ForMinion(MinionDefinition d)
