@@ -43,7 +43,7 @@ public class GreyboxGameScreen : MonoBehaviour
     const float MaxColumn = 1080f;
     const float TouchTarget = 130f;
     const float TopBarHeight = 120f;
-    const float HeaderHeight = 84f;
+    const float HeaderHeight = 124f; // tier + next goal, then the production line (SCRUM-12)
     const float NavHeight = 170f;
     const float Side = 24f;
     const float DragThreshold = 18f;
@@ -228,21 +228,31 @@ public class GreyboxGameScreen : MonoBehaviour
 
     // ================================================================ Top bar, header, nav
 
-    static readonly ResourceId[] BarResources =
+    /// <summary>
+    /// The resource bar (SCRUM-12): Gold, Iron and the shards always; Silver once Tier 3 is reached (or there is some);
+    /// Mithril only if the player has any (it comes from Tier 5, after the prototype). Rare and boss materials are
+    /// in the Resources panel (tap the bar).
+    /// </summary>
+    static List<ResourceId> BarResources(GameSession game)
     {
-        ResourceId.Gold, ResourceId.Iron, ResourceId.Silver, ResourceId.Mithril,
-        ResourceId.BasicShard, ResourceId.AdvancedShard,
-    };
+        var ids = new List<ResourceId> { ResourceId.Gold, ResourceId.Iron };
+        if (game.Tiers.HighestUnlockedTier >= 3 || game.Wallet.Get(ResourceId.Silver) > 0) ids.Add(ResourceId.Silver);
+        if (game.Wallet.Get(ResourceId.Mithril) > 0) ids.Add(ResourceId.Mithril);
+        ids.Add(ResourceId.BasicShard);
+        ids.Add(ResourceId.AdvancedShard);
+        return ids;
+    }
 
     void DrawTopBar(GameSession game, Rect bar)
     {
         float menuSize = 96f;
-        float chipWidth = (bar.width - 2 * Side - menuSize) / BarResources.Length;
-        for (int i = 0; i < BarResources.Length; i++)
+        List<ResourceId> chips = BarResources(game);
+        float chipWidth = Mathf.Min(220f, (bar.width - 2 * Side - menuSize) / chips.Count);
+        for (int i = 0; i < chips.Count; i++)
         {
             var chip = new Rect(bar.x + Side + i * chipWidth, bar.y + 26f, chipWidth, 64f);
-            DrawIcon(new Rect(chip.x, chip.y + 8f, 48f, 48f), BarResources[i]);
-            GUI.Label(new Rect(chip.x + 56f, chip.y, chipWidth - 56f, 64f), Short(game.Wallet.Get(BarResources[i])), s.chip);
+            DrawIcon(new Rect(chip.x, chip.y + 8f, 48f, 48f), chips[i]);
+            GUI.Label(new Rect(chip.x + 56f, chip.y, chipWidth - 56f, 64f), Short(game.Wallet.Get(chips[i])), s.chip);
         }
 
         // Tap the resources to see every material.
@@ -260,14 +270,25 @@ public class GreyboxGameScreen : MonoBehaviour
     void DrawHeader(GameSession game, Rect header)
     {
         int tier = game.Mining.CurrentTier;
-        GUI.Label(new Rect(header.x + Side, header.y, header.width * 0.55f, header.height),
+        const float lineHeight = 84f;
+        GUI.Label(new Rect(header.x + Side, header.y, header.width * 0.55f, lineHeight),
             "<color=#A59C8C>TIER " + tier + " ·</color> " + TierName(tier).ToUpperInvariant(), s.header);
 
         string title = goal.ShortTitle.Length > 26 ? goal.ShortTitle.Substring(0, 25).TrimEnd() + "…" : goal.ShortTitle;
         string next = "Next: " + title;
         Vector2 size = s.pill.CalcSize(new GUIContent(next));
-        var pill = new Rect(header.xMax - Side - size.x, header.y + (header.height - size.y) / 2f, size.x, size.y);
+        var pill = new Rect(header.xMax - Side - size.x, header.y + (lineHeight - size.y) / 2f, size.x, size.y);
         GUI.Label(pill, next, s.pill);
+
+        // HUD (SCRUM-12): what the Mine makes per hour and which Expedition is farming, always in view.
+        var mine = new List<string>();
+        foreach (MinedAmount r in game.Mining.GetHourlyRates()) if (r.amount > 0) mine.Add("+" + Short(r.amount) + " " + Name(r.id));
+        ExpeditionDefinition running = game.Expeditions.Active;
+        string status = "<color=#A59C8C>Mine</color> " + (mine.Count > 0 ? string.Join(", ", mine) + " /h" : "no Miners") +
+                        "   <color=#A59C8C>·</color>   " + (running != null
+                            ? "<color=#B48CFF>" + running.displayName + "</color> farming " + Hours(game.Expeditions.HoursRunning)
+                            : "<color=#A59C8C>No Expedition farming</color>");
+        GUI.Label(new Rect(header.x + Side, header.y + lineHeight - 8f, header.width - 2 * Side, header.height - lineHeight + 8f), status, s.hud);
     }
 
     void DrawNav(GameSession game, Rect nav)
@@ -1342,6 +1363,11 @@ public class GreyboxGameScreen : MonoBehaviour
         // The frame in the rarity colour, on top of the picture's edges.
         DrawStyleTinted(portrait, s.portraitFrame, rarity);
 
+        // Class (or Miner trait) badge in the top-right corner (SCRUM-12).
+        var badge = new Rect(portrait.xMax - 62f, portrait.y + 10f, 52f, 52f);
+        DrawTinted(badge, s.circle, new Color(0.08f, 0.07f, 0.1f, 0.85f));
+        DrawTinted(new Rect(badge.x + 9f, badge.y + 9f, 34f, 34f), GreyboxIcons.Get(GreyboxIcons.ForMinion(d)), IconColor(d));
+
         string label = d.Rarity.ToString().ToUpperInvariant();
         float labelWidth = 26f + label.Length * 15f;
         var tag = new Rect(inner.x + 6f, inner.yMax - 38f, labelWidth, 32f);
@@ -1540,6 +1566,7 @@ public class GreyboxGameScreen : MonoBehaviour
             bool atCap = level.Status == MinionUpgradeStatus.AtLevelCap;
 
             GUILayout.BeginHorizontal(s.row);
+            RowIcon(GreyboxIcons.ForMinion(d), IconColor(d));
             GUILayout.BeginVertical();
             string stat = miners ? Format(Strength(game, m)) + " mining power" : Format(Math.Floor(Strength(game, m))) + " power";
             GUILayout.Label("<b>" + d.DisplayName + "</b> <color=#A59C8C>· Lv " + m.level + "/" + game.Minions.GetMaxLevel(m) + " · " + stat + "</color>", s.body);
@@ -1763,8 +1790,12 @@ public class GreyboxGameScreen : MonoBehaviour
             MinionDefinition d = game.Database.FindMinion(m.definitionId);
             if (d == null) continue;
             GUILayout.Space(10f);
-            GUILayout.Label("<b>" + d.DisplayName + "</b> <color=#A59C8C>· " + (roster.IsAssigned(m.instanceId) ? (showMiners ? "Mining" : "Team")
-                : (showMiners ? "Resting · doesn't mine" : "Bench · doesn't fight")) + "</color>", s.body);
+            GUILayout.BeginHorizontal();
+            RowIcon(GreyboxIcons.ForMinion(d), IconColor(d));
+            GUILayout.Label("<b><color=#" + ColorHex(RarityColor(d.Rarity)) + ">" + d.DisplayName + "</color></b> <color=#A59C8C>· " +
+                            (roster.IsAssigned(m.instanceId) ? (showMiners ? "Mining" : "Team")
+                                : (showMiners ? "Resting · doesn't mine" : "Bench · doesn't fight")) + "</color>", s.body);
+            GUILayout.EndHorizontal();
             foreach (EquipmentSlot slot in EquipmentRules.SlotsFor(d.Kind)) GearRow(game, m, d, slot);
         }
         EndCard();
@@ -1816,10 +1847,13 @@ public class GreyboxGameScreen : MonoBehaviour
         SmithCheck check = atCap ? smith.CheckBreakthrough(m.instanceId, slot, game.Wallet) : upgrade;
 
         GUILayout.BeginHorizontal(s.row);
+        GUILayout.Space(16f);
+        RowIcon(GreyboxIcons.ForSlot(slot), Muted, 40f);
         GUILayout.BeginVertical();
         string bonus = "+" + Percent(rules.GetBonus(level)) +
                        (!atCap ? " <color=#5FD88C>→ +" + Percent(rules.GetBonus(level + 1)) + "</color>" : "");
         GUILayout.Label(rules.displayName + " Lv " + level + "/" + max + " <color=#A59C8C>·</color> " + bonus + " " + effect, s.body);
+        LevelBar(level, max);
         if (atCap && check.Status == SmithStatus.NoMore)
         {
             GUILayout.Label("Fully upgraded.", s.small);
@@ -2036,8 +2070,9 @@ public class GreyboxGameScreen : MonoBehaviour
                 GUI.Box(slot, GUIContent.none, s.slotOn);
                 DrawTinted(new Rect(slot.x + 10f, slot.y + 10f, slot.width - 20f, slot.height - 20f), s.roundedWhite,
                     (d != null ? ClassColor(d) : Muted) * 0.5f + new Color(0, 0, 0, 0.5f));
-                GUI.Label(slot, roster.IsTeamBusy ? "BUSY" : d != null ? d.Role.ToString().Substring(0, 1) : "?",
-                    roster.IsTeamBusy ? s.slotBusy : s.slotLetter);
+                if (roster.IsTeamBusy || d == null) GUI.Label(slot, roster.IsTeamBusy ? "BUSY" : "?", roster.IsTeamBusy ? s.slotBusy : s.slotLetter);
+                else DrawTinted(new Rect(slot.x + 28f, slot.y + 28f, slot.width - 56f, slot.height - 56f),
+                    GreyboxIcons.Get(GreyboxIcons.ForMinion(d)), Color.white);
             }
             else
             {
@@ -2577,6 +2612,36 @@ public class GreyboxGameScreen : MonoBehaviour
         }
     }
 
+    /// <summary>The colour of a Minion's class or Miner-trait icon (SCRUM-12).</summary>
+    static Color IconColor(MinionDefinition d)
+    {
+        if (d.Kind != MinionKind.Miner) return Color.Lerp(ClassColor(d), Color.white, 0.25f);
+        switch (d.MinerTrait)
+        {
+            case MinerTrait.Ore: return Hex("B0B8C0");
+            case MinerTrait.Speed: return Hex("7FD3FF");
+            default: return Gold;
+        }
+    }
+
+    /// <summary>A thin bar: level out of the cap (SCRUM-12 Smith styling).</summary>
+    void LevelBar(int level, int max)
+    {
+        Rect r = GUILayoutUtility.GetRect(100f, 14f, GUILayout.ExpandWidth(true), GUILayout.Height(14f));
+        var back = new Rect(r.x, r.y + 2f, Mathf.Min(r.width, 420f), 10f);
+        DrawStyleTinted(back, s.portraitFill, Hex("2A2430"));
+        float share = max > 0 ? Mathf.Clamp01((float)level / max) : 0f;
+        if (share > 0f) DrawStyleTinted(new Rect(back.x, back.y, Mathf.Max(back.height, back.width * share), back.height), s.portraitFill, level >= max ? Green : Gold);
+    }
+
+    /// <summary>A small icon at the start of a GUILayout row.</summary>
+    void RowIcon(GreyboxIcons.Shape shape, Color color, float size = 44f)
+    {
+        Rect r = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+        DrawTinted(new Rect(r.x, r.y + 6f, size - 4f, size - 4f), GreyboxIcons.Get(shape), color);
+        GUILayout.Space(10f);
+    }
+
     static Color ClassColor(MinionDefinition d)
     {
         if (d.Kind == MinionKind.Miner) return Gold;
@@ -2640,7 +2705,7 @@ public class GreyboxGameScreen : MonoBehaviour
         public readonly GUIStyle goldButton, darkButton, iconButton, segment, segmentOn;
         public readonly GUIStyle chip, chipInline, iconLetter, nav, navSelected;
         public readonly GUIStyle minionCard, minionCardOn, minionName, minionSub, portraitLetter, rarityLabel, bossLetter;
-        public readonly GUIStyle portraitFill, portraitFrame, dayLabel, dayLabelDark;
+        public readonly GUIStyle portraitFill, portraitFrame, dayLabel, dayLabelDark, hud;
         public readonly GUIStyle tagGreen, tagPurple, tagMuted, slot, slotOn, slotLetter, slotBusy;
         public readonly GUIStyle toast, toastGood, toastBad, panelHeading, panelText, artLabel;
 
@@ -2708,6 +2773,9 @@ public class GreyboxGameScreen : MonoBehaviour
             // White, tinted when drawn (DrawStyleTinted). 9-sliced, so the corners stay round at any size.
             portraitFill = Box(Color.white, Color.white, 12, 0, 0);
             portraitFrame = Box(new Color(1f, 1f, 1f, 0f), Color.white, 12, 6, 0);
+            hud = Font(24, Text, FontStyle.Normal);
+            hud.alignment = TextAnchor.MiddleLeft;
+            hud.clipping = TextClipping.Clip;
             dayLabel = Font(22, Text, FontStyle.Bold);
             dayLabel.alignment = TextAnchor.MiddleCenter;
             dayLabelDark = Font(22, Hex("15121A"), FontStyle.Bold);

@@ -96,10 +96,18 @@ wide, inside the device safe area.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ ● 12.4K  ● 5.3K  ● 2.9K  ● 0  ◆ 30  ◆ 10                 [≡] │
-│  Gold     Iron    Silver  Mithril  Basic  Advanced shards    │
+│ ● 12.4K  ● 5.3K  ● 2.9K  ◆ 30  ◆ 10                       [≡] │
+│  Gold     Iron    Silver  Basic  Advanced shards             │
 └──────────────────────────────────────────────────────────────┘
 ```
+
+Since SCRUM-12 the bar shows only what the player can have: Gold, Iron and both shards always, **Silver once
+Tier 3 is reached** (or there is some), **Mithril only if there is some** (it comes from Tier 5, after the
+prototype).
+
+**Header (SCRUM-12):** under the tier and the next-goal pill, one line shows what the Mine makes per hour and
+which Expedition is farming and for how long, e.g. "Mine +120 Gold, +40 Iron /h · Spore Caverns farming 3.2 h".
+It shows the farming time, not a count of materials (team decision 2026-11-24).
 
 Tap it for the **Resources panel**: every resource by group (Mine, Shards, Expedition materials, Boss materials,
 Other). Each rare material has a line under it saying where it comes from, following the player's progress
@@ -119,7 +127,8 @@ bottom right.
 ┌──────────────┐
 │ ▬▬▬▬▬▬▬▬▬▬▬▬ │  gold bar = selected
 │ ┌──────────┐ │
-│ │    T     │ │  portrait placeholder: class colour + initial
+│ │ art   (⛨)│ │  portrait (Miners: placeholder art; Adventurers: class colour + initial),
+│ │ RARE     │ │  rarity frame and label, class / trait icon in the corner (SCRUM-12, SCRUM-37)
 │ └──────────┘ │
 │ Common Tank  │
 │ Tank · Lv 12/20
@@ -127,6 +136,20 @@ bottom right.
 │ Team         │  Team / Bench (Adventurers), Mining / Resting (Miners), Busy (on an Expedition)
 └──────────────┘
 ```
+
+**Icons (SCRUM-12, `GreyboxIcons.cs`):** drawn in code until real icons come with the art (SCRUM-13).
+
+| Class | Icon | Miner trait | Icon | Gear slot | Icon |
+|---|---|---|---|---|---|
+| Tank | shield | Gold | coin | Weapon | sword |
+| Fighter | sword | Ore | gem | Armor | shield |
+| Archer | bow | Speed | lightning bolt | Tool | pickaxe |
+| Mage | star | | | | |
+| Support | plus | | | | |
+
+They're on Minion cards (corner badge), team slots, the "Level up your team" rows and the Smith (per Minion,
+and per gear row). The Smith also shows each Minion's name in its rarity colour and a level bar per gear item
+(gold, green at the cap).
 
 ### 3.4 "Where to get it"
 
