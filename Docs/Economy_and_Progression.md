@@ -192,8 +192,24 @@ finished ones that weren't claimed are given automatically.
 | Stop and collect an automated Expedition | 1 |
 | Summon Minions | 2 |
 
-These numbers live on the GameDatabase (Login calendar and daily missions). They aren't in `PlaythroughTests`
-yet; SCRUM-2 should decide how much they may speed up a daily player.
+**Achievements** (one-time; progress read from the save, so an old save gets credit too):
+
+| Achievement | Reward |
+|---|---|
+| Beat the Tier 1 boss · Clear the Tier 1 Expedition | 10 Basic Shards each |
+| Beat the Tier 2 boss · Clear the Tier 2 Expedition | 20 Basic Shards each |
+| Beat the Tier 3 boss | 10 Advanced Shards |
+| Clear every Expedition | 20 Advanced Shards |
+| Get a Rare (or better) · an Epic (or better) · a Legendary | 10 Basic · 5 Advanced · 10 Advanced Shards |
+| A Minion to level 10 · 20 · 30 | 500 Gold + 200 Iron · 1,500 + 500 · 4,000 + 1,500 |
+| Break through a Minion | 10 Basic Shards |
+| Smith rank 1 · every rank | 500 Gold · 10 Advanced Shards |
+
+In total 80 Basic Shards (8 summons), 55 Advanced Shards (5.5 summons), 6,500 Gold and 2,200 Iron over the
+whole prototype.
+
+These numbers live on the GameDatabase (Login calendar and daily missions, Achievements). They aren't in
+`PlaythroughTests` yet; SCRUM-2 should decide how much they may speed up a daily player.
 
 ---
 
@@ -273,3 +289,4 @@ Expedition rates, rerun `PlaythroughTests`, and repeat.
 | 2.2 | 2026-11-26 | SCRUM-37: bosses renamed (Vein Warden, The Rooted Elder, Crystal Burrower); ids, materials and numbers unchanged. |
 | 2.3 | 2026-11-27 | SCRUM-38: Epic (×2.0) and Legendary (×2.6) rarities, 7 new Minions, new summon rates and Essence, pacing rerun. |
 | 2.4 | 2026-12-14 | SCRUM-16: login calendar and daily missions (first-pass rewards). |
+| 2.5 | 2026-12-15 | SCRUM-16: achievements (first-pass rewards). |

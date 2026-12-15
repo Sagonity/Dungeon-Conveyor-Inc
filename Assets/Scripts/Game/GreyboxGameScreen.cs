@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Deepshaft.Achievements;
 using Deepshaft.Bosses;
 using Deepshaft.Content;
 using Deepshaft.Daily;
@@ -89,6 +90,9 @@ public class GreyboxGameScreen : MonoBehaviour
 
     // SCRUM-16: the "Welcome back" card shown after a break (instead of a one-line message).
     bool welcomeOpen;
+    // SCRUM-16: achievements already complete (to say so when a new one completes) and the card's "Show all".
+    readonly HashSet<string> knownComplete = new HashSet<string>();
+    bool showAllAchievements;
 
     // SCRUM-37: art from Resources, the background's darkening, and the boss frame's hit / win / loss effect.
     [SerializeField, Range(0f, 1f), Tooltip("How much the background picture is darkened behind the UI.")]
@@ -134,6 +138,8 @@ public class GreyboxGameScreen : MonoBehaviour
         confirmFightId = "";
         swapPromptId = 0;
         overlay = Overlay.None;
+        knownComplete.Clear();
+        foreach (AchievementProgress p in session.Achievements.GetAll()) if (p.Complete) knownComplete.Add(p.Definition.id);
     }
 
     bool IsVisible => ui == null || ui.CurrentState == UIState.Game;
@@ -157,6 +163,7 @@ public class GreyboxGameScreen : MonoBehaviour
             DailyRefresh refresh = game.RefreshDaily();
             if (refresh.AutoClaimed.Count > 0) Say("A new day! Missions you finished yesterday were added: +" + Describe(refresh.AutoReward) + ".", Mood.Good);
             else if (refresh.Refreshed) Say("A new day: new daily missions and a daily gift on HQ.", Mood.Good);
+            AnnounceNewAchievements(game);
         }
         goal = NextGoal.For(game);
 
@@ -304,7 +311,7 @@ public class GreyboxGameScreen : MonoBehaviour
         switch (t)
         {
             case Tab.HQ:
-                return game.Daily.AnythingToClaim; // daily gift or a finished mission (SCRUM-16)
+                return game.Daily.AnythingToClaim || game.Achievements.ReadyCount > 0; // gift, mission or achievement (SCRUM-16)
             case Tab.Mine:
                 foreach (MinedAmount a in game.Mining.GetPending()) if (a.amount >= 1.0) return true;
                 return false;
@@ -339,6 +346,7 @@ public class GreyboxGameScreen : MonoBehaviour
     void DrawHQ(GameSession game)
     {
         DrawDailyCard(game);
+        DrawAchievementsCard(game);
         DrawLossHint(game);
         DrawAutomatePrompt(game);
         DrawProductionCard(game);
@@ -1114,6 +1122,72 @@ public class GreyboxGameScreen : MonoBehaviour
                 GUILayout.EndHorizontal();
             }
             GUILayout.Label("New missions at midnight. Unfinished ones are just replaced; finished ones you didn't claim are added for you.", s.small);
+        }
+        EndCard();
+    }
+
+    /// <summary>Says so when an action completes an achievement (it's claimed on HQ).</summary>
+    void AnnounceNewAchievements(GameSession game)
+    {
+        foreach (AchievementProgress p in game.Achievements.GetAll())
+        {
+            if (!p.Complete || !knownComplete.Add(p.Definition.id) || p.Claimed) continue;
+            string text = "Achievement: " + p.Definition.text + "! Claim +" + Describe(p.Definition.reward) + " on HQ.";
+            // Added under the message it came with (e.g. "Beat Vein Warden!"), not instead of it.
+            if (string.IsNullOrEmpty(message)) Say(text, Mood.Good);
+            else message += "\n" + text;
+        }
+    }
+
+    /// <summary>
+    /// HQ: one-time milestones (SCRUM-16). Shows the ones ready to claim first, then the next few to work on;
+    /// "Show all" lists every one.
+    /// </summary>
+    void DrawAchievementsCard(GameSession game)
+    {
+        List<AchievementProgress> all = game.Achievements.GetAll();
+        if (all.Count == 0) return;
+        int claimed = 0, ready = 0;
+        foreach (AchievementProgress p in all) { if (p.Claimed) claimed++; if (p.CanClaim) ready++; }
+
+        var shown = new List<AchievementProgress>();
+        if (showAllAchievements) shown.AddRange(all);
+        else
+        {
+            foreach (AchievementProgress p in all) if (p.CanClaim) shown.Add(p);
+            int next = 0;
+            foreach (AchievementProgress p in all)
+            {
+                if (p.Complete || next >= 3) continue;
+                shown.Add(p);
+                next++;
+            }
+        }
+
+        BeginCard();
+        CardHeader("ACHIEVEMENTS", ready > 0 ? ready + " to claim" : claimed + " / " + all.Count, ready > 0 ? s.pillGreen : s.pill);
+        foreach (AchievementProgress p in shown)
+        {
+            GUILayout.BeginHorizontal(s.row);
+            GUILayout.BeginVertical();
+            GUILayout.Label((p.Claimed ? "<color=#5FD88C>✓</color> " : "") + p.Definition.text, s.body);
+            string progress = p.Target > 1 ? p.Current + " / " + p.Target + " · " : "";
+            GUILayout.Label((p.Complete ? "<color=#5FD88C>" + progress + "</color>" : progress) +
+                            "<color=#A59C8C>+" + Describe(p.Definition.reward) + "</color>", s.small);
+            GUILayout.EndVertical();
+            GUILayout.FlexibleSpace();
+            if (!p.Claimed && SmallGoldButton("Claim", p.CanClaim))
+            {
+                List<ResourceAmount> reward = game.ClaimAchievement(p.Definition.id);
+                Say("Achievement claimed: +" + Describe(reward) + ".", Mood.Good);
+                Exit();
+            }
+            GUILayout.EndHorizontal();
+        }
+        if (DarkButton(showAllAchievements ? "Show fewer" : "Show all " + all.Count + " (" + claimed + " done)"))
+        {
+            showAllAchievements = !showAllAchievements;
+            Exit();
         }
         EndCard();
     }

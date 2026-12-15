@@ -522,12 +522,18 @@ placement: the player only picks Minions for slots.
   player can do (`afterFirstClear`). `GameSession` counts actions with `Track` (Mine collects, levels incl. Max,
   gear levels, fights, Expedition collects, summons). On a new day `RefreshDaily` gives finished-but-unclaimed
   missions, then picks new ones; it runs at session start (`StartRefresh`) and every frame in the screen.
-- **Log lines:** `missions_new`, `mission_claim`, `mission_auto`, `daily_gift`.
+- **Achievements** (`Core/Achievements`, 2026-12-15): `AchievementRules` on the GameDatabase (15 one-time
+  milestones), `AchievementData` in the save (only the claimed ids) and `AchievementService`, which works out
+  progress from the save (bosses beaten, Expeditions cleared, rarest Minion owned, highest level, breakthroughs,
+  Smith rank), so an old save gets credit for what it already did. `GameSession.ClaimAchievement` claims one.
+- **Log lines:** `missions_new`, `mission_claim`, `mission_auto`, `daily_gift`, `achievement_claim`.
 - **Grey-box screen:** a **Welcome back** card after a break of 5 minutes or more (time away, what the Mine dug,
   Collect, the daily gift, missions given automatically), replacing the one-line message; a **Daily** card at the
   top of HQ (the 7-day calendar with Claim, today's missions with progress and Claim); a red dot on HQ when
   something can be claimed.
-- Tests: `DailyTests`.
+- Grey-box: an **Achievements** card on HQ (ready ones first, then the next three; "Show all"), a message when an
+  action completes one, and the HQ red dot.
+- Tests: `DailyTests`, `AchievementTests`.
 
 ## 12. Team decisions (2026-11-17)
 
